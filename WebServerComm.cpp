@@ -2295,8 +2295,15 @@ void WebServerComm::armBootAutoJoin() {
     FW_LOG("[WIFICFG] boot: adopted last-good router \"%s\" (no stored)\n",
            storedSsid_);
   }
+  if (!storedSsid_[0] && savedRouterCount_ > 0 && savedRouterSsid_[0][0]) {
+    safe_strcpy(storedSsid_, savedRouterSsid_[0], sizeof(storedSsid_));
+    safe_strcpy(storedPass_, savedRouterPass_[0], sizeof(storedPass_));
+    hasStoredWifi_ = true;
+    FW_LOG("[WIFICFG] boot: adopted first saved router \"%s\" (no stored/last-good)\n",
+           storedSsid_);
+  }
   if (!storedSsid_[0]) {
-    FW_LOG_VERBOSE("[WIFICFG] boot: no last-switched router, staying on own hotspot\n");
+    FW_LOG("[WIFICFG] boot: no saved router found - staying on own hotspot\n");
     return;
   }
   hasStoredWifi_ = true;
@@ -3020,10 +3027,18 @@ bool WebServerComm::connected() {
   // WiFi.status()==WL_CONNECTED, which in AP-only sessions was always false —
   // correct for its ESP_SER dashboard, wrong as a link-loss signal for an
   // always-on layer.)
-  if (ws.connectedClients() > 0) return true;
-  if (WiFi.status() == WL_CONNECTED) return true;
+  bool live = false;
+  if (ws.connectedClients() > 0) live = true;
+  if (WiFi.status() == WL_CONNECTED) live = true;
   if (rejoinFromRouter_ && (rejoinStep_ != REJOIN_STEP_IDLE || connectingPending_ ||
                             retryBeginPending_ || pendingRejoin_)) {
+    live = true;
+  }
+  if (live) {
+    lastLinkUpMs_ = millis();
+    return true;
+  }
+  if (lastLinkUpMs_ != 0 && (millis() - lastLinkUpMs_) < 2000ul) {
     return true;
   }
   return false;

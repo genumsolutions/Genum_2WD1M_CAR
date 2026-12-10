@@ -856,6 +856,7 @@ private:
   // while WiFi still reports WL_CONNECTED to the OLD network.
   bool connectingPending_;
   bool pendingRejoin_;
+  bool rejoinFromRouter_ = false;
   // U-95 Phase 2 (retry split): the retry's WiFi.disconnect() and
   // WiFi.begin() no longer share ONE handle() pass. The disconnect arms
   // this; the begin lands on the NEXT pass, with its own breadcrumb, so the

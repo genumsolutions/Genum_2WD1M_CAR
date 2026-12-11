@@ -90,9 +90,34 @@ static void trackLinkEvents(bool btNow, bool webNow) {
 // calls btComm.begin()) above setup() would sort that call before the record.
 static bool ensureBtAdvertising();
 
+// FACTORY;RESET: after the ack rides one STATE frame, restart so the car comes
+// back with every stored value at its default. 0 = no restart pending.
+static unsigned long factoryRestartAtMs = 0;
+
 void setup() {
   Serial.begin(115200);
   delay(50);
+
+  // One-shot clean slate for this release: erase everything the car stored
+  // (routers, toggles, mode/speed, page state, counters) so the first boot of
+  // 3.0.12 starts from defaults. The mark lives in its own namespace, so this
+  // runs ONCE and FACTORY;RESET does not trigger it again.
+  {
+    Preferences meta;
+    if (meta.begin("botmeta", false)) {
+      constexpr uint32_t CLEAN_SLATE_MARK = 0x3012u;
+      if (meta.getUInt("clean_slate", 0) != CLEAN_SLATE_MARK) {
+        Preferences cfg;
+        if (cfg.begin("botcfg", false)) {
+          cfg.clear();
+          cfg.end();
+        }
+        meta.putUInt("clean_slate", CLEAN_SLATE_MARK);
+        Serial.println("[BOOT] release clean slate: stored car data erased");
+      }
+      meta.end();
+    }
+  }
 
   // U-95 / F-79: say WHY the car is booting, and REMEMBER it.
   // This block used to be a switch that printed a reset reason to the serial
@@ -115,6 +140,14 @@ void setup() {
   // reboot loop is a number instead of a feeling. Call it FIRST: the heap it
   // records is the boot heap only if nothing has allocated yet.
   crashLogBegin();
+
+  // Pre-initialise the VFS/UART stdout lock while the heap is still large.
+  // uart_write creates that recursive mutex lazily; if the FIRST stdio write
+  // comes from another task (mDNS/lwIP on the tcpip thread) with a starved
+  // heap, xQueueCreateMutex() returns NULL and lock_init_generic() aborts.
+  printf("\n");
+  fflush(stdout);
+
   // P4/E1 (heap waterfall 1/6): the boot heap, taken BEFORE the [BOOT] block
   // below prints and allocates. crashLogBegin() has already recorded heapAtBoot,
   // so this is the same number the crash record carries.
@@ -246,6 +279,9 @@ void setup() {
       // while the app shows "not connected" and no Wi-Fi details.
       webServerComm.markClientDropped();
       btComm.markClientDropped();
+      // The app closes Bluetooth and dials the WS ~350 ms later: bring the
+      // hotspot + page back NOW, not after the idle hold (4WD4M 3.0.17).
+      webServerComm.resumeAP();
       modeManager.onLinkLost();
       modeManager.queueReply("LINK;DROPPED");
       modeManager.sendState();
@@ -270,6 +306,9 @@ void setup() {
     // trigger a wipe's side effects.
     if (isFactoryCmd && webServerComm.lastWifiReply() == "FACTORY;CLEARED") {
       modeManager.factoryResetState();
+      // Give the app time to receive the FACTORY;CLEARED reply, then reboot.
+      factoryRestartAtMs = millis();
+      if (factoryRestartAtMs == 0) factoryRestartAtMs = 1;
     }
     if (webServerComm.lastWifiReply().length() > 0) {
       modeManager.queueReply(webServerComm.lastWifiReply().c_str());
@@ -309,17 +348,6 @@ void setup() {
                   WIFI_AP_IP);
   }
 
-  // U-110 (owner 2026-10-14): bring Bluetooth up AFTER Wi-Fi has settled into
-  // AP_STA mode when Wi-Fi is enabled. If Wi-Fi is off, Bluetooth is the first
-  // and only link and must not be subjected to the second-link heap gate.
-  if (btEnabledAtBoot) {
-    // 3.0.3: boot reachability wins over the old second-link admission gate.
-    // The loop remains responsible for heap-safe recovery after bring-up.
-    btUp = ensureBtAdvertising();
-    if (!btUp) btUp = btComm.begin();
-    Serial.printf("[BOOT] Bluetooth bring-up=%d name=%s\n",
-                  btUp ? 1 : 0, BT_SPP_NAME);
-  }
   modeManager.setAuxComm(&btComm);   // Bluetooth stays the aux transport
   modeManager.setComm(&webServerComm);  // comm_ = always-on web transport
   // U-98/Q1: a power-up returns to the last-switched router only when the
@@ -327,7 +355,27 @@ void setup() {
   // The app switch opts in through WIFICFG;AUTOJOIN;ON. armBootAutoJoin()
   // no-ops when nothing is stored or the setting is off, probes the air first
   // when armed, and keeps the own hotspot available if the router is absent.
+  //
+  // Armed BEFORE Bluetooth: the first join attempt needs the ~100 kB the
+  // classic BT stack would otherwise take. Starting BT mid-join drops the
+  // heap below the 32 kB STA floor and the association aborts on core 0.
   if (wifiEnabledAtBoot) webServerComm.armBootAutoJoin();
+
+  // U-110 (owner 2026-10-14): bring Bluetooth up AFTER Wi-Fi has settled into
+  // AP_STA mode when Wi-Fi is enabled. If Wi-Fi is off, Bluetooth is the first
+  // and only link. Hold it until the boot join's FIRST attempt resolves.
+  if (btEnabledAtBoot) {
+    if (!webServerComm.bootJoinBusy()) {
+      // 3.0.3: boot reachability wins over the old second-link admission gate.
+      // The loop remains responsible for heap-safe recovery after bring-up.
+      btUp = ensureBtAdvertising();
+      if (!btUp) btUp = btComm.begin();
+      Serial.printf("[BOOT] Bluetooth bring-up=%d name=%s\n",
+                    btUp ? 1 : 0, BT_SPP_NAME);
+    } else {
+      Serial.println("[BOOT] Bluetooth held until the boot router join resolves");
+    }
+  }
   webServerComm.refreshExtraInfo();
   // U-96 + 3.0.7 power budget: the servo and the H-bridge are both deferred
   // past radio bring-up. The servo attaches after the Wi-Fi/BT spike settles,
@@ -617,6 +665,11 @@ void loop() {
       if (shouldStartWeb) webUp = true;
       TRANSPORT_POWER_EXIT_CRITICAL();
     }
+    // Hold classic BT until the boot router join's first attempt resolves:
+    // starting it mid-join drops the heap under the 32 kB STA floor.
+    if (shouldStartBt && webServerComm.bootJoinBusy()) {
+      shouldStartBt = false;
+    }
     // P4: LINK ADMISSION — the FIRST link is never gated (a car with no way in
     // is worse than a car with one), the SECOND one is, because it is the one
     // that starves the run-time. Refusing leaves the incumbent link untouched
@@ -734,6 +787,13 @@ void loop() {
   // as idle. One write per pass at most, and crashLogPhase() suppresses it
   // entirely when the phase did not change, so a parked car writes nothing.
   crashLogPhase("");
+
+  // FACTORY;RESET asks for a real restart once the ack has gone out.
+  if (factoryRestartAtMs != 0 && (millis() - factoryRestartAtMs) >= 1500) {
+    Serial.println("[FACTORY] restarting car with default state");
+    delay(50);
+    ESP.restart();
+  }
 
   // T-7b/T-7c (2WD1M-car parity): prolonged BT disconnect → hard-restart the
   // BT stack; low battery (when a divider is wired) or critically low heap →

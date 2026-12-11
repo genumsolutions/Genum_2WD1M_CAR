@@ -90,7 +90,7 @@
 
 // text, dead NVS key constants, a duplicated include); no behaviour change.
 
-#define FW_VERSION "3.0.11"  // see TRACKS/CHANGELOG.md
+#define FW_VERSION "3.0.14"  // see TRACKS/CHANGELOG.md
 
 #define FW_VENDOR  "GENUM SOLUTIONS PVT. LTD."
 
@@ -699,6 +699,8 @@ constexpr int STEER_LIMIT_MIN = 10;
 // a car that had 90 stored comes up at 60 rather than keeping an unreachable
 // ceiling.
 constexpr int STEER_LIMIT_MAX = 60;
-constexpr int STEER_LIMIT_DEFAULT = 45;
+// The owner's numbers, literally: ceiling 60 deg, and a car with nothing saved
+// starts at 30 - the middle of the range, not 45.
+constexpr int STEER_LIMIT_DEFAULT = 30;
 
 

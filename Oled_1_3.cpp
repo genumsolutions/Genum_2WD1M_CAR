@@ -141,24 +141,12 @@ bool Oled_1_3::advanceRotationPhases(uint32_t nowMs) {
   // TOGGLES, not the idle/link state. Both ON -> alternate the Bluetooth frame
   // <=> the Wi-Fi frame; one ON -> that frame always; the U-105 clamp makes
   // "both OFF" impossible.
-  const bool bothOn = wifiOn && btOn;
-  const bool prevRotate = rotatePhase;
-
-  if (bothOn) {
-    if (nowMs - lastRotateMs >= ROTATE_INTERVAL_MS) {
-      rotatePhase = !rotatePhase;
-      lastRotateMs = nowMs;
-    }
-  } else {
-    // A single transport is enabled: pin its frame, no alternation at all.
-    rotatePhase = wifiOn;   // Wi-Fi only -> true; Bluetooth only -> false
-    lastRotateMs = nowMs;
-  }
-
-  // A rotate flip always changes the visible frame. (U-110 removed the Wi-Fi
-  // frame's name⇄IP alternation — that frame renders the name AND the IP at
-  // once now — so a flip is the only thing that can change the visible frame.)
-  return (rotatePhase != prevRotate);
+  // Parked for 2WD1M: the 4WD4M 3.0.15 rotation (idle alternates, a live link
+  // holds its own frame) is recorded in TRACKS/KNOWN_ISSUES.md, not enabled
+  // here yet. The flashed 3.0.12 behaviour is the stable static screen.
+  rotatePhase = (wifiOn && btOn) ? true : wifiOn;
+  lastRotateMs = nowMs;
+  return false;
 }
 
 void Oled_1_3::tick() {
@@ -424,21 +412,11 @@ void Oled_1_3::redrawNow(int speed, bool connected) {
     }
     u8g2->drawStr(leftX, lineBaseline[2], line3);
     u8g2->drawStr(leftX, lineBaseline[3], line4);
-  } else if (!exclusiveMode) {
-    if (rotatePhase) {
-      // Wi-Fi frame (owner format 2026-10-14): the network name on the top row,
-      // the car's own IP on the bottom. Both at once — no name⇄IP alternation.
-      snprintf(line3, sizeof(line3), "WiFi : %s", ssidText);
-      snprintf(line4, sizeof(line4), "IP : %s", ipText);
-    } else {
-      // Bluetooth frame (owner format 2026-10-14): the REAL advertised name
-      // (BT_SPP_NAME, single-sourced in Config.h — not a second hard-coded literal
-      // that can drift from the radio) plus the transport type.
-      snprintf(line3, sizeof(line3), "Bluetooth : %s", BT_SPP_NAME);
-      snprintf(line4, sizeof(line4), "Type : SPP");
-    }
+  } else {
+    // Idle / STA-only: show both methods at once, no blinking.
+    snprintf(line3, sizeof(line3), "Bluetooth : %s", BT_SPP_NAME);
+    snprintf(line4, sizeof(line4), "WiFi : %s", ssidText);
 
-    // Always draw both lines (no blinking)
     u8g2->setFont(fontBody);
     const int linkTextWide = usableW;
     for (int i = 0; i < 2; ++i) {

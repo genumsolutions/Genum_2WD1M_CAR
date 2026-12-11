@@ -122,6 +122,24 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
         .range-wrap .lim{font-size:10px;color:#888}
         .small{font-size:9px;color:#888;margin-top:1px}
       }
+@media (orientation:landscape) and (max-width:1000px){
+        /* Phone in landscape: the clamp() rails stay wide enough to squeeze the
+           two crosses. Tighter rails + smaller tiles keep BOTH d-pads on
+           screen with the stats column readable (4WD4M 3.0.15, ported; the
+           owner: "keep 2 d pads like before to both cars"). */
+        h1{font-size:12px;margin:1px 0 0}
+        .frame{padding:2px 4px}
+        .top-selects{gap:4px;margin:3px 0 2px}
+        select{height:34px;font-size:12px;padding:0 6px}
+        #fsbtn{height:34px;font-size:11px;padding:0 7px}
+        .stage{height:calc(100dvh - 82px);gap:4px}
+        .side{flex:0 0 108px;max-width:108px;font-size:9px;line-height:1.15;gap:2px;padding:0 1px}
+        .side span{line-height:1.15}
+        .pads{justify-content:center;gap:8px;padding:0}
+        .pad{max-width:280px;flex:1 1 0;min-width:0}
+        .btn{max-width:96px;font-size:12px;margin:1px;border-radius:12px}
+        .small{font-size:8.5px;margin-top:1px}
+      }
 @media (orientation:portrait){
         /* The rotate notice is the whole portrait page. */
         .frame{display:none}

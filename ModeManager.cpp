@@ -150,7 +150,9 @@ ModeManager::LinkInfo ModeManager::currentLink() const {
   }
   if (wsClients) return {"WiFi", "WebServer", true};
   if (btUp) return {"Bluetooth", "SPP", true};
-  if (staJoined) return {"WiFi", "WiFi", true};
+  // An associated STA with no app client is NOT a live control link: the OLED
+  // must not freeze on the router and hide Bluetooth. Show the idle screen.
+  (void)staJoined;
   if (ws && (ws->apBroadcastId()[0] != '\0')) return {"None", "AP ready", false};
   return {"None", "--", false};
 }
@@ -956,7 +958,16 @@ void ModeManager::resetHeldDriveState() {
 }
 
 void ModeManager::onLinkLost() {
-  resetHeldDriveState();
+  // Safe-stop the motors, but KEEP speed_ (4WD4M 3.0.15, ported). Resetting it
+  // here made the app come back at MIN_SPEED after every disconnect, and the
+  // pending NVS flush then saved that minimum over the speed the user set.
+  if (motor_ && !registryFor(currentMode_).runsAutonomous) {
+    motor_->drive(Action::STOP, 0);
+  }
+  failsafeActive_ = false;
+  readyDisplayed_ = false;
+  lastCommandTimeMs_ = nowFn_();
+  flushModeSpeedPersistNow();
   snprintf(statusText_, STATUS_TEXT_LEN, "Disconnected");
   // T3: repaint in THIS tick, and do NOT gate it on hasWsClients() — the
   // client that would have rendered the next 1 s broadcast is gone by
@@ -1015,6 +1026,16 @@ void ModeManager::flushModeSpeedPersistIfDue() {
     pendingModeSpeedSave_ = false;
     modeSpeedSaveMs_ = now;
   }
+}
+
+// Commit a pending mode/speed NOW (STOP / link loss). The 1 s debounce exists
+// to coalesce slider drags; without this a quick power cycle right after a
+// speed change could restore the old value (4WD4M 3.0.15, ported).
+void ModeManager::flushModeSpeedPersistNow() {
+  if (!pendingModeSpeedSave_) return;
+  saveBootState(static_cast<uint8_t>(currentMode_), speed_);
+  pendingModeSpeedSave_ = false;
+  modeSpeedSaveMs_ = nowFn_();
 }
 
 // T-13: applies the persisted boot state (last mode + speed) with the same

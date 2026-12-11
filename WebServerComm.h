@@ -380,6 +380,14 @@ public:
   bool btEnabled() const { return btEnabled_; }
   bool bootAutojoin() const { return bootAutojoin_; }
 
+  // True while the boot auto-join is actively using the radio (reachability
+  // scan or the FIRST STA attempt). Bluetooth must not start during this
+  // window: classic BT costs ~100 kB, which pushes the free heap below the
+  // 32 kB STA floor and the join then crashes the BT/Wi-Fi coexistence path.
+  // Once the first attempt resolves this returns false and BT may start;
+  // later retries are already deferred by switchRadioMayRun().
+  bool bootJoinBusy() const;
+
   // U-117/U-118 (2026-10-20): is the car's own web page (:80/:81) serving
   // RIGHT NOW? PUBLIC so ModeManager can publish it on every STATE line as
   // `;PAGE=ON|OFF` — until now only `/status` carried it (`page_on`), which

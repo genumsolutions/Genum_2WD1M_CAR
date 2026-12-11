@@ -283,6 +283,9 @@ private:
   // debounce window has elapsed. Mirrors the Genum_2WD1M_CAR reference.
   void scheduleModeSpeedPersist();
   void flushModeSpeedPersistIfDue();
+
+  // Commit a pending mode/speed write immediately (STOP / link loss).
+  void flushModeSpeedPersistNow();
   bool pendingModeSpeedSave_;
   uint32_t modeSpeedSaveMs_;
   static constexpr unsigned long MODE_SPEED_SAVE_DEBOUNCE_MS = 1000;

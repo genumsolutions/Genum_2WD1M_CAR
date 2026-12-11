@@ -2,6 +2,55 @@
 
 Per-release firmware notes, newest first.
 
+
+## 3.0.14 (2026-12-12)
+
+- **Wi-Fi connects the second time.** `markClientDropped()` (the `LINK;DROP`
+  handler) called `ws.close()`, which ends the WebSocket listener on :81; with
+  `serverRunning` still true nothing re-opened it, so the page loaded on :80
+  while every later Wi-Fi connect failed. It now drops the clients only
+  (4WD4M 3.0.18, ported).
+- `FW_VERSION` 3.0.13 -> **3.0.14**.
+
+## 3.0.13 (2026-12-12)
+
+- **Steering default is the owner's 30 deg, ceiling 60 deg.** `STEER_LIMIT_DEFAULT`
+  was 45; a car with nothing saved now starts at 30 (the middle of the
+  [10, 60] range). A saved limit still wins and is only clamped into range.
+- **Wi-Fi reconnects the second time.** `suspendAP()` stops the hotspot with
+  `softAPdisconnect(true)`, which also drops the mode to STA; `resumeAP()` only
+  restarted the HTTP server, so after a Bluetooth session the car had no
+  hotspot to join. `resumeAP()` now restores `WIFI_AP_STA` and calls
+  `startOwnAP()` before serving, and the app's explicit `LINK;DROP;BT` resumes
+  it immediately instead of waiting for the idle hold.
+- **Last speed survives a disconnect.** `onLinkLost()` no longer resets
+  `speed_` to `MIN_SPEED`; a pending mode/speed write is committed at once
+  (`flushModeSpeedPersistNow()`), so a quick power cycle keeps the value the
+  user set instead of the minimum.
+- **Phone layout keeps both D-pads.** New
+  `@media (orientation:landscape) and (max-width:1000px)` block: rails tighten
+  to 108 px, tiles shrink, both crosses and the stats column stay on screen.
+- `FW_VERSION` 3.0.12 -> **3.0.13**.
+
+## 3.0.12 (2026-12-11)
+
+- Boot crash loop fix (same as 4WD4M 3.0.14): Bluetooth writes with no SPP
+  client no longer enqueue. The core TX task blocks on SPP_CONNECTED, so up
+  to 32 malloc'd STATE frames (~22 kB) starved the heap until an mDNS error
+  log on the tcpip thread aborted in lock_init_generic -> xQueueCreateMutex.
+- The boot auto-join's FIRST attempt now runs before classic Bluetooth
+  (bootJoinBusy()): BT costs ~100 kB and starting it mid-join drops the heap
+  below STA_RETRY_HEAP_FLOOR_BYTES. BT starts when that attempt resolves.
+- Pre-initialise the VFS/UART stdout lock in setup() so the first stdio write
+  from another task cannot abort on a lazy mutex allocation.
+- OLED no longer blinks or sticks to the router: the 1 s Bluetooth/Wi-Fi page
+  flip is gone, idle rows show BT and Wi-Fi together, and a STA-only link is
+  not reported as a live app link.
+- FACTORY;RESET now restarts the car after FACTORY;CLEARED, so the next boot
+  is a true default. The app Danger zone drives it.
+- One-shot clean slate on the first boot of 3.0.12: botcfg is erased once
+  (marker in botmeta), so stored routers/toggles/mode/speed start at defaults.
+- FW_VERSION 3.0.11 -> 3.0.12.
 Extracted 2026-10-06 out of the `FW_VERSION` define in `Config.h`, where the whole
 history had grown into a single 3,247-character line - 34% of that file - which
 made `Config.h` hard to read, diff and blame. The notes were worth keeping; the

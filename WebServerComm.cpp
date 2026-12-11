@@ -1898,6 +1898,20 @@ void WebServerComm::updateApPowerPolicy() {
   if (staConnectedAtMs_ == 0) staConnectedAtMs_ = millis();
 }
 
+// True only while the boot auto-join still needs the radio for its FIRST
+// attempt (probe scan, rejoin step machine, or the first STA connect). This is
+// deliberately FALSE once that attempt has resolved: the capped retries are
+// then handled by switchRadioMayRun()'s 32 kB floor, so Bluetooth can come up
+// instead of being held off for the whole retry budget.
+bool WebServerComm::bootJoinBusy() const {
+  // Deliberately independent of bootJoinPending_: that flag is cleared by the
+  // 15 s OLED quiet timer, and this hold must not lapse while the first
+  // association is still in flight.
+  if (!bootAutojoin_ || !hasStoredWifi_) return false;
+  return bootScanArmed_ || bootScanKicked_ ||
+         rejoinStep_ != REJOIN_STEP_IDLE || connectingPending_;
+}
+
 // U-121 Phase E2 (owner 2026-10-23 — "the car resets again and again whenever
 // i try to connect the wifi from the app").
 //
@@ -2084,7 +2098,9 @@ void WebServerComm::markClientDropped() {
   // attachment verdict in the same tick the Bluetooth side does. This is the
   // symmetrical half of the LINK;DROP teardown: stop() tears the whole
   // transport down, markClientDropped only drops the client.
-  ws.close();
+  // It must NOT call ws.close(): that ends the TCP listener on :81 and, with
+  // serverRunning still true, nothing re-opens it - the page loads on :80 but
+  // every later Wi-Fi connect fails (4WD4M 3.0.18, ported).
   ws.disconnect();
   Serial.println("[LINK] Wi-Fi app disconnect acknowledged");
 }
@@ -2485,10 +2501,15 @@ void WebServerComm::suspendAP() {
 void WebServerComm::resumeAP() {
   if (!apSuspended_) return;
   apSuspended_ = false;
-  // Let the ONE existing bring-up path do the radio work: handle()'s FIN-40/D1
-  // retry owns startOwnAP(), its staBusy() guard and its backoff. Stamping the
-  // backoff into the past makes it fire on this very pass, with no second
-  // machine and no blocking softAP() from the command path.
+  // suspendAP() called WiFi.softAPdisconnect(true), which really stops the
+  // hotspot and drops the mode to STA. Re-opening only the web server left the
+  // car with no Wi-Fi to reconnect to after a Bluetooth session - the owner's
+  // "wifi doesn't connect the second time". Put the AP back here, explicitly
+  // (4WD4M 3.0.15/3.0.17, ported), then let the retry path re-prove it.
+  if (wifiEnabled_) {
+    WiFi.mode(WIFI_AP_STA);
+    startOwnAP();
+  }
   lastApRetryMs_ = millis() - AP_RETRY_INTERVAL_MS;
   if (!serverRunning) {
     server.begin();

@@ -1903,6 +1903,11 @@ void WebServerComm::updateApPowerPolicy() {
 // deliberately FALSE once that attempt has resolved: the capped retries are
 // then handled by switchRadioMayRun()'s 32 kB floor, so Bluetooth can come up
 // instead of being held off for the whole retry budget.
+bool WebServerComm::staJoinInProgress() const {
+  return connectingPending_ || retryBeginPending_ || pendingRejoin_ ||
+         rejoinStep_ != REJOIN_STEP_IDLE || giveUpStep_ != GIVEUP_IDLE;
+}
+
 bool WebServerComm::bootJoinBusy() const {
   // Deliberately independent of bootJoinPending_: that flag is cleared by the
   // 15 s OLED quiet timer, and this hold must not lapse while the first

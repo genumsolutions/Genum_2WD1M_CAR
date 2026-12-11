@@ -287,6 +287,14 @@ void setup() {
       modeManager.sendState();
       return true;
     }
+    // Receipt trace (4WD4M 3.0.19, ported): a serial log alone must prove
+    // whether FACTORY;RESET / ROUTERS;USE ever reached the car.
+    if (strncasecmp(cmd, "LINK", 4) == 0 || strncasecmp(cmd, "ROUTERS", 7) == 0 ||
+        strncasecmp(cmd, "WIFICFG", 7) == 0 ||
+        strncasecmp(cmd, "FACTORY", 7) == 0 || strncasecmp(cmd, "TIME", 4) == 0 ||
+        strncasecmp(cmd, "LOG", 3) == 0) {
+      Serial.printf("[CMD] %s\n", cmd);
+    }
     const bool isRouterCmd = webServerComm.handleRouterCommand(cmd);
     const bool isWifiCmd = webServerComm.handleWifiConfigCommand(cmd);
     // U-108 Phase 7: FACTORY;RESET (fresh start) + TIME;<epoch> (the app's clock)
@@ -515,7 +523,12 @@ static void arbitrateLinkOwnership() {
   // reason Bluetooth would not come back on this car (S-08). The car's own page
   // talks over the port-81 WebSocket, so `hasWsClients()` is the true "a page is
   // open" signal and the station count adds only false positives.
-  const bool wifiLive = webServerComm.hasWsClients();
+  // Join priority (4WD4M 3.0.19, ported): a router join in progress outranks
+  // a BT client — BT's ~104 kB drops the heap under the 32 kB STA floor and
+  // the join is abandoned. Mere hotspot association still does NOT count
+  // (S-04 below): wifiLive stays WS-client-based.
+  const bool wifiLive = webServerComm.hasWsClients() ||
+                        webServerComm.staJoinInProgress();
   const bool btLive = btUp && btComm.connected();
   const unsigned long now = millis();
 
@@ -667,7 +680,9 @@ void loop() {
     }
     // Hold classic BT until the boot router join's first attempt resolves:
     // starting it mid-join drops the heap under the 32 kB STA floor.
-    if (shouldStartBt && webServerComm.bootJoinBusy()) {
+    // Hold BT for ANY join in progress, not only the boot join (4WD4M 3.0.19).
+    if (shouldStartBt && (webServerComm.bootJoinBusy() ||
+                            webServerComm.staJoinInProgress())) {
       shouldStartBt = false;
     }
     // P4: LINK ADMISSION — the FIRST link is never gated (a car with no way in

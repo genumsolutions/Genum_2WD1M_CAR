@@ -1,8 +1,8 @@
 #pragma once
 
 // =====================================================================
-// Genum_2WD1M_CAR_NEW — multimode 2WD1M car firmware (ESP32 + L298N + servo)
-// File: WebServerComm.h — WiFi web + WebSocket server transport: command
+// Genum_2WD1M_CAR_NEW -- multimode 2WD1M car firmware (ESP32 + L298N + servo)
+// File: WebServerComm.h -- WiFi web + WebSocket server transport: command
 //       queue bridge, JSON status broadcast, WIFICFG provisioning
 // Property of GENUM SOLUTIONS PVT. LTD.
 // =====================================================================
@@ -28,11 +28,11 @@
 // phone joins. A later ROUTERS;USE / WIFICFG / mode re-entry starts STA fresh.
 // R-16 (2026-09-18) budget note, REWRITTEN 2026-10-11 (U-98): the budget now
 // covers BOTH the explicit user join (ROUTERS;USE / WIFICFG) AND the boot
-// auto-join — they are one policy: join whatever router the owner last chose,
+// auto-join -- they are one policy: join whatever router the owner last chose,
 // keep the own hotspot up throughout, and settle AP-only once the capped budget
 // is spent (the beacon never blanks, FIN-40/D2).
 #define STA_MAX_RETRIES 6
-// P7 / U-115 (2026-10-16): BOOT REACHABILITY SCAN — the boot auto-join SCANS
+// P7 / U-115 (2026-10-16): BOOT REACHABILITY SCAN -- the boot auto-join SCANS
 // FIRST.
 //
 // The boot auto-join used to hand the whole retry budget to a router that may
@@ -40,7 +40,7 @@
 // channel (`startOwnAP()`'s staSharing branch → apChannel 0, because the STA is
 // turning the rejoin step machine), and every `WiFi.begin()` retry makes the STA
 // scan. So an absent router parked the own hotspot on a MOVING channel for the
-// whole budget: the phone SAW 2WD1MCar_WiFi and could not complete the join —
+// whole budget: the phone SAW 2WD1MCar_WiFi and could not complete the join --
 // the owner's field report 2026-10-16 ("the phone's wifi doesn't connect to the
 // car's wifi even though the car's own wifi is detected … it only connects once
 // bluetooth is off"), which is exactly the ~STA_MAX_RETRIES × WIFI_RETRY_INTERVAL
@@ -51,14 +51,14 @@
 // router". So the boot path now runs ONE non-blocking scan before it commits to
 // the rejoin: the stored router present → rejoin exactly as before; absent →
 // STAY AP-ONLY, own hotspot rock-solid from the first second. An EXPLICIT switch
-// (ROUTERS;USE / WIFICFG) is untouched — it keeps the full budget, because a
+// (ROUTERS;USE / WIFICFG) is untouched -- it keeps the full budget, because a
 // person who just chose a network deserves every retry.
 //
 // Floor: the scan is driven without the collect vector (results are read
 // directly and freed with scanDelete()), so it needs far less than the full
 // SCAN_HEAP_FLOOR_BYTES. The measured cold-boot heap after the Bluetooth stack
 // is ~23.2 kB (E1 waterfall, 2026-10-15), so a 20 kB floor lets the boot scan
-// actually run while still refusing on a genuinely starved heap — and a scan
+// actually run while still refusing on a genuinely starved heap -- and a scan
 // that cannot complete is treated as INCONCLUSIVE and falls back to the plain
 // rejoin, so this can never cost the car its router.
 #define BOOT_SCAN_HEAP_FLOOR_BYTES 20000ul
@@ -68,13 +68,13 @@
 // `apRunning_`. A beacon that died WITHOUT going through stop() or a rejoin
 // step (channel follow, coexistence arbitration, an AP_STA<->AP switch) leaves
 // the flag true, so the AP_RETRY_INTERVAL_MS path never runs and the hotspot is
-// dead for the rest of the uptime — "works until the car is restarted".
+// dead for the rest of the uptime -- "works until the car is restarted".
 #define AP_HEALTH_INTERVAL_MS 3000ul
 // U-111: how long the radio stays at the low boot-window power (see
 // startOwnAP()) before handle() restores a normal level once.
 #define WIFI_BOOT_SETTLE_MS 15000ul
 // D3 (U-68): the car-side nearby-network scan. SCAN_SETTLE_MS is the pause
-// between "the command asked" and "the radio may be asked" — the radio can
+// between "the command asked" and "the radio may be asked" -- the radio can
 // still be finishing an association, and scanning into that returns nothing.
 // SCAN_TIMEOUT_MS bounds the wait so a radio that never finishes reports
 // honestly instead of leaving the app waiting. SCAN_MAX_RESULTS caps both the
@@ -83,7 +83,7 @@
 // 2026-10-16 (P7/U-115): an EXPLICIT switch (ROUTERS;USE / WIFICFG) uses the
 // FULL budget (WIFI_STA_TIMEOUT_MS / STA_MAX_RETRIES above). The BOOT
 // auto-join uses the same full budget ONLY for a router the boot scan has
-// already confirmed is in range (BOOT_SCAN_HEAP_FLOOR_BYTES note above) —
+// already confirmed is in range (BOOT_SCAN_HEAP_FLOOR_BYTES note above) --
 // scanning first is what keeps the own hotspot rock-solid for a phone join,
 // because the rejoin's channel-follow is what made a stored-but-absent router
 // hold the hotspot hostage. The old claim that "the own hotspot beacon stays UP
@@ -93,11 +93,11 @@
 // settles on the own hotspot when that router is gone.
 // U-76: how often a DEFERRED mDNS publication is retried once the STA settles.
 #define MDNS_RETRY_INTERVAL_MS 2000ul
-// U-77 (2026-10-03): stalled-client guards — the last two ways loop() could
+// U-77 (2026-10-03): stalled-client guards -- the last two ways loop() could
 // still be blocked past the 5 s task watchdog. The WS status broadcast runs
 // EVERY SECOND to every client; a phone that stalls (screen off, app killed
 // without a close, or its link orphaned by a channel hop) stops draining TCP
-// and the next broadcasts fill the socket buffer until a write BLOCKS —
+// and the next broadcasts fill the socket buffer until a write BLOCKS --
 // inside WebSocketsServer, with no breadcrumb, past 5 s, = reboot. The
 // heartbeat makes the server PING each client and drop it after two missed
 // pongs, so a staller is gone long before its buffers can wedge a write.
@@ -122,7 +122,7 @@
 // chunks is 56 × (500 + 10) = 28.6 s of blocked time, so the budget is what
 // actually ends the loop, and it must end it before the watchdog (10 s since
 // U-95 Phase 1b). 3.5 s leaves 6.5 s of headroom for the HTTP parser's own
-// work plus the rest of the loop pass — and the budget did NOT grow when the
+// work plus the rest of the loop pass -- and the budget did NOT grow when the
 // watchdog did; only the untunable library operations forced that move.
 // Below the watchdog, with margin - not merely under it.
 #define HTTP_BODY_BUDGET_MS 3500ul
@@ -140,10 +140,10 @@
 // partial frame inside the library's own translation unit (WebSockets.cpp
 // 610-661), and a write to a client that stopped draining TCP retried for 5 s
 // of no progress with each inner tcp->write() blocked up to the core's 3 s
-// socket send timeout — the U-77 measurement, 5-8 s total. Against a 5000 ms
+// socket send timeout -- the U-77 measurement, 5-8 s total. Against a 5000 ms
 // watchdog fed once per pass those are not budgets, they are stopwatches
 // racing the reset; and the library's timeout cannot be tuned from the sketch
-// (#define in our TU is a no-op — read in its own; the owner's Arduino IDE
+// (#define in our TU is a no-op -- read in its own; the owner's Arduino IDE
 // passes no build flags; see the armed-handshake rule for the same reasoning).
 // So the watchdog moves ABOVE the library's worst single operation: 10000 ms
 // sits 5000 ms over the read and 2000 ms over the worst write, and both
@@ -209,10 +209,10 @@
 // The floor sits ABOVE the 20000 B status floor (a second link costs more than
 // the status path) and BELOW the 65536 B scan floor (a scan is a one-shot
 // transient; a link is a standing cost). It is a BENCH-TUNED value: P0 evidence
-// (the owner's multi-connect soak) is owed and may move it — the point of the
+// (the owner's multi-connect soak) is owed and may move it -- the point of the
 // rule is that the refusal EXISTS and is honest, not that this exact number is
 // final. The `link-admission` gate rule pins floor > STATUS_HEAP_FLOOR_BYTES.
-// MEASURED (E1 waterfall, 2026-10-15 — do not re-derive these by intuition):
+// MEASURED (E1 waterfall, 2026-10-15 -- do not re-derive these by intuition):
 //   - the cold-boot heap AFTER the classic-BT stack is up: ~23.2 kB
 //   - the field heap with BOTH links up: 13-18 kB, and the documented reset
 //     zone is below ~14 kB (owner: "resets again and again whenever i try to
@@ -221,7 +221,7 @@
 // this floor protects against accidental or racing concurrent raises and a
 // target radio start that cannot fit. Lowering it does not fix a handoff.
 #define LINK_ADMISSION_FLOOR_BYTES 32000ul
-// U-129 (owner 2026-11-21 — "at first boot show both networks open… when one
+// U-129 (owner 2026-11-21 -- "at first boot show both networks open… when one
 // gets connected turn off the other method… both open up once the car is
 // disconnected"): ONE LIVE LINK AT A TIME.
 //
@@ -240,48 +240,48 @@
 // torn down and re-raised around it.
 //
 // 2026-12-01 (owner ruling, invariant 17): the old 4000 ms hold read as "the car
-// is stalled" after a deliberate disconnect — the other method stayed off for
+// is stalled" after a deliberate disconnect -- the other method stayed off for
 // four seconds after the owner had already left. The owner's rule is "both open
 // the moment the car is free", so the hold is now a same-tick debounce only: it
 // absorbs loop churn, not a human-visible pause.
 #define LINK_OWNER_HOLD_MS 250ul
-// U-121 Phase E (owner 2026-10-23 — "the heap drops from 109 KB to 15 KB if
+// U-121 Phase E (owner 2026-10-23 -- "the heap drops from 109 KB to 15 KB if
 // the Bluetooth is turned on and the WiFi drop after that and the car
 // freezes"): the STA RETRY loop is the churn that eats the last kilobytes.
 // With the BT stack engaged the free heap sits at the 13-20 kB field floor,
 // and every retry cycle (WiFi.disconnect + WiFi.begin, spaced
 // WIFI_RETRY_INTERVAL_MS up to STA_MAX_RETRIES) runs a fresh association
-// transient well above it — repeatedly, until the allocation never happens
+// transient well above it -- repeatedly, until the allocation never happens
 // and loop() locks up. Below this floor a retry attempt is DEFERRED (budget
-// and backoff untouched — it resumes the pass the heap recovers, e.g. once
+// and backoff untouched -- it resumes the pass the heap recovers, e.g. once
 // the BT link goes away) instead of churned. Same cushion as link admission:
 // a join is a standing-cost operation, not a status broadcast. Gate rule
 // `sta-retry-heap` pins floor >= LINK_ADMISSION_FLOOR_BYTES and the defer.
 #define STA_RETRY_HEAP_FLOOR_BYTES 32000ul
-// U-121 Phase E2 (owner 2026-10-23 — "the car resets again and again whenever
+// U-121 Phase E2 (owner 2026-10-23 -- "the car resets again and again whenever
 // i try to connect the wifi from the app"): the SAME floor now gates the two
-// step machines an EXPLICIT connect runs through — advanceRejoinStep() (mode
+// step machines an EXPLICIT connect runs through -- advanceRejoinStep() (mode
 // drop -> restore -> raise -> begin) and giveUpStepMachine() (the failed-join
 // settlement). Those carry the heaviest radio calls in the firmware (a full
 // driver restart, a softAP bring-up, the first WiFi.begin() of the switch) and
-// unlike the retry loop — which 1.3.16 gated — they had NO heap gate at all:
+// unlike the retry loop -- which 1.3.16 gated -- they had NO heap gate at all:
 // with the BT stack engaged the free heap sits at the 13-20 kB field floor, so
 // the first step of an app-driven connect allocated against the last
-// kilobytes, loop() locked and the task watchdog REBOOTED the car — once per
+// kilobytes, loop() locked and the task watchdog REBOOTED the car -- once per
 // attempt, which is exactly "resets again and again".
 //
 // Below the floor a step is DEFERRED (nothing on the radio is touched) and the
 // defer is TIME-BOXED. The box does NOT let one attempt through the way the
 // telemetry defer does: a status broadcast may be worth the risk, a driver
 // restart in a starved heap IS the reset being reported. After the window the
-// machine is ABANDONED honestly (abandonSwitchOnLowHeap()) — cancelled without
+// machine is ABANDONED honestly (abandonSwitchOnLowHeap()) -- cancelled without
 // a single radio call, with the incumbent link untouched and the truth pushed
-// on STATE — so a chronically low heap can neither crash the car nor wedge a
+// on STATE -- so a chronically low heap can neither crash the car nor wedge a
 // switch forever. Gate rule `switch-heap`.
 #define SWITCH_HEAP_DEFER_MAX_MS 4000ul
 
 // U-116 page-serve heap gate: the margin the bounded page send (F-77
-// budget) needs above the BT-engaged floor — 4 kB, exactly the value
+// budget) needs above the BT-engaged floor -- 4 kB, exactly the value
 // pinned by the comment at pageServerMustBeHeld(). Below this free
 // heap the page server answers the ghost page instead of the ~18 kB
 // transfer, so loop() keeps feeding BT/WS/modeTicker.
@@ -296,28 +296,28 @@
 
 #define SCAN_SETTLE_MS 400ul
 #define SCAN_TIMEOUT_MS 8000ul
-// U-95 Phase 2: the rejoin MODE drop is asynchronous — WiFi.mode() returns
+// U-95 Phase 2: the rejoin MODE drop is asynchronous -- WiFi.mode() returns
 // once the set is ACCEPTED, not once the core's cached mode agrees with it.
 // The REJOIN_STEP_MODE_WAIT step polls WiFi.getMode() (which does no radio
 // work) for this long before counting the drop as not-taken, then re-issues
 // the drop at most REJOIN_MODE_DROP_ATTEMPTS times total; after that the
 // machine proceeds with a breadcrumb (`rejoin/mode-AP-not-taken`) rather
-// than wedging — honest degradation, never a stuck switch.
+// than wedging -- honest degradation, never a stuck switch.
 #define REJOIN_MODE_SETTLE_MS 500ul
 #define REJOIN_MODE_DROP_ATTEMPTS 2
 
 // U-105 (1.3.5): the old beacon PARKING (U-86/U-100, `AP_PARK_GRACE_MS` /
 // `AP_PARK_HTTP_MS`) was removed with the power-save switch (owner ruling).
-// The own-hotspot beacon is never parked — it is up whenever the Wi-Fi
+// The own-hotspot beacon is never parked -- it is up whenever the Wi-Fi
 // transport is enabled, full stop. The only remaining power gate is the
 // Wi-Fi/BT transport toggles themselves, which stop the whole layer.
 #define SCAN_MAX_RESULTS 12
-// T-48 (round-5): saved-router registry — the car is the source of truth.
-// Max 6 routers (ssid ≤32 / pass ≤64, no ';' in either — split-rule parity
+// T-48 (round-5): saved-router registry -- the car is the source of truth.
+// Max 6 routers (ssid ≤32 / pass ≤64, no ';' in either -- split-rule parity
 // with WIFICFG). Names sync OUT only; passwords never leave the car's NVS.
 // T-62 (round-9): ROUTERS;CLEAR wipes the whole user registry + stored pair.
 // T-66 (round-9): the car's OWN network (WIFI_AP_NAME = 2WD1MCar_WiFi) is a
-// protected virtual entry — always FIRST in ROUTERS/NETW/JSON lists while in
+// protected virtual entry -- always FIRST in ROUTERS/NETW/JSON lists while in
 // webserver mode, never stored, never deletable; DEL/CLEAR refuse it and
 // USE on it reverts the car to its own AP as the default network.
 #define MAX_SAVED_ROUTERS 6
@@ -332,15 +332,15 @@ public:
   void init();
   bool begin();
   bool beginStation();
-  // v2 (owner plan 2026-09-28, Phase 1): ALWAYS-ON web layer — bring up the
+  // v2 (owner plan 2026-09-28, Phase 1): ALWAYS-ON web layer -- bring up the
   // own AP + HTTP/WS servers once at boot and leave them running for the
   // whole uptime. The donor tied this lifecycle to ESP_SER (SERVER) mode;
   // v2 has no mode-gated transport at all.
   //
   // CORRECTION: this comment used to say stop() is "never called from loop()".
-  // That was false. `loop()` DOES call stop() — in the U-79 transport power
+  // That was false. `loop()` DOES call stop() -- in the U-79 transport power
   // arbitration, whenever a Bluetooth client takes over and the Wi-Fi layer is
-  // allowed to power down — and beginAlwaysOn() re-arms it. Anyone reasoning
+  // allowed to power down -- and beginAlwaysOn() re-arms it. Anyone reasoning
   // about the web layer's lifetime from the old text would have concluded it can
   // never be torn down mid-session. It can, by design.
   void beginAlwaysOn();
@@ -362,13 +362,13 @@ public:
   // the stored SSID (never the password) for the app's pre-fill display.
   //
   // CORRECTION: this used to say the car "switches itself to ESP_SER to join
-  // the router and host its web page". That stopped being true in v2 — WIFICFG
+  // the router and host its web page". That stopped being true in v2 -- WIFICFG
   // stores and rejoins WITHOUT switching mode (see handleWifiConfigCommand in
   // the .cpp, which says so 55 lines below this header). ESP_SER was removed
   // from the mode registry entirely in U-79; there is no mode to switch to.
   bool handleWifiConfigCommand(const char* cmd);
   // U-105 (1.3.5, owner 2026-10-13): two transport ON/OFF toggles REPLACE the
-  // old parallel-links + power-save (APSAVE) switches entirely — their command
+  // old parallel-links + power-save (APSAVE) switches entirely -- their command
   // branches, NVS keys and app settings are all gone (removed as "residues").
   // NVS `botcfg/t_wifi` / `botcfg/t_bt`, set via `WIFICFG;WIFI;ON|OFF` /
   // `WIFICFG;BT;ON|OFF`. Both default ON so a first-flash car is open on both
@@ -388,12 +388,17 @@ public:
   // later retries are already deferred by switchRadioMayRun().
   bool bootJoinBusy() const;
 
+  // True while ANY router (re)join is using the radio (4WD4M 3.0.19, ported):
+  // classic BT must not start mid-join -- its ~104 kB starves the join below
+  // the 32 kB STA floor and the step machine is abandoned after 4 s.
+  bool staJoinInProgress() const;
+
   // U-117/U-118 (2026-10-20): is the car's own web page (:80/:81) serving
   // RIGHT NOW? PUBLIC so ModeManager can publish it on every STATE line as
-  // `;PAGE=ON|OFF` — until now only `/status` carried it (`page_on`), which
+  // `;PAGE=ON|OFF` -- until now only `/status` carried it (`page_on`), which
   // needs the web transport, so a Bluetooth-only app could never read the
   // page state and showed an assumed off after every (re)connect. The body is
-  // unchanged (it lives with its members below); only the ACCESS moved — a
+  // unchanged (it lives with its members below); only the ACCESS moved -- a
   // private accessor cannot answer a wire query. Same-commit app consumer:
   // pageToggle.test.ts (genumsolutions-app).
   // S-12 (owner bench report 2026-11-23: "when bluetooth is connected the
@@ -421,12 +426,12 @@ public:
   // and never uses it to disable a method switch.
   int linkCapCode() const;
   // Clear the latched refusal once both links are actually up (or the owner
-  // turned a transport off) — a stale refusal must not outlive its cause.
+  // turned a transport off) -- a stale refusal must not outlive its cause.
   void clearLinkCapRefusal() { linkCapRefused_ = false; }
 
   // ---- U-129: exclusive link ownership (owner 2026-11-21) ----
   // Is the own AP parked right now because Bluetooth owns the link? While true,
-  // the beacon is deliberately down (the Wi-Fi TRANSPORT is still enabled — the
+  // the beacon is deliberately down (the Wi-Fi TRANSPORT is still enabled -- the
   // owner's setting never changed) and handle() must not re-create it.
   bool apSuspended() const { return apSuspended_; }
   // Park the own AP + page server so Bluetooth has the heap to itself. NOT a
@@ -448,7 +453,7 @@ public:
   // parked, so linkCapCode() can report current simultaneous-link capacity.
   // This is diagnostic; the app closes the incumbent before method switches.
   void setOtherLinkParked(bool parked) { otherLinkParked_ = parked; }
-  // T-48 (round-5): saved-router registry commands — ROUTERS;LIST /
+  // T-48 (round-5): saved-router registry commands -- ROUTERS;LIST /
   // ROUTERS;ADD;<ssid>;<pass> / ROUTERS;USE;<ssid> / ROUTERS;DEL;<ssid>.
   // True when the line was a ROUTERS command (consumed). USE stores the pair
   // as the ACTIVE credentials + rejoinNetwork() (non-blocking, servers survive).
@@ -460,7 +465,7 @@ public:
   // rnet0s/rnet0p …); promotes the stored active pair (wifi_ssid) when it is
   // not already present so the live network always shows in the list.
   void loadSavedRouters();
-  // U-98 (2026-10-11): *"the car should be clean and fresh always — clear all
+  // U-98 (2026-10-11): *"the car should be clean and fresh always -- clear all
   // the other saved router datas each time i flash."* Arduino flashing does not
   // erase NVS, so saved routers/credentials/last-good survive every re-flash
   // and a boot silently re-joins an outside router the owner had deleted.
@@ -486,12 +491,12 @@ public:
    * D3 (U-68, 2026-10-02): the car-side nearby-network scan.
    *
    * `ROUTERS;SCAN` existed in the app since the Connections-Hub round and the
-   * car answered `ROUTERS;ERROR;Syntax` every time — there was no "networks
+   * car answered `ROUTERS;ERROR;Syntax` every time -- there was no "networks
    * near the car" list anywhere in the system. This is it.
    *
     * ASYNCHRONOUS ON PURPOSE: `WiFi.scanNetworks()` blocks for seconds. Called
     * from the command path it would starve loop() and trip the task watchdog
-    * (F-24), rebooting the car — the exact failure F-60 was written to stop.
+    * (F-24), rebooting the car -- the exact failure F-60 was written to stop.
     * So the command only ARMS the scan; handle() runs and collects it.
     * U-95 Phase 2: answers. false = refused (a scan already in flight, or the
     * STA is mid-join), so the caller replies `ROUTERS;SCAN;BUSY` instead of
@@ -519,9 +524,9 @@ public:
   // this repo: savedRouterCount(), savedRouterSsid(i), savedRouterPass(i) and
   // hasStoredWifi(). They only ever handed back the PRIVATE members below, which
   // are read directly everywhere they are needed, so no caller was ever going to
-  // appear. What stays is what is read — the same rule the earlier dead-member
+  // appear. What stays is what is read -- the same rule the earlier dead-member
   // sweeps applied (pageServerIsHeld() et al.).
-  // SSID currently stored ("" when none) — safe to show in the app.
+  // SSID currently stored ("" when none) -- safe to show in the app.
   //
   // U-70 (2026-10-02): THIS IS THE ROUTER WE ASKED FOR, NOT THE ONE WE ARE ON.
   // Reporting it as "the network the car is on" is a lie the moment a join
@@ -543,13 +548,13 @@ public:
   // and `softAP()` running inside the command path.)
   // rejoinNetwork() does NO radio work; it only arms this, and handle()
   // advances it with ONE radio call per loop pass. That is what stops a router
-  // switch from occupying loop() long enough to trip the 5 s task watchdog —
+  // switch from occupying loop() long enough to trip the 5 s task watchdog --
   // and a WDT trip is a reboot (F-24), which is the most plausible cause of
   // "the car restarted as soon as I tried to access the webpage".
   // U-95 Phase 2: drop -> wait -> restore -> raise -> begin.
   // U-90's step ran mode(WIFI_AP_STA) and claimed a driver restart, but the
   // installed core (WiFiGeneric.cpp:602) returns EARLY when the requested
-  // mode equals the current one — and after the first switch of the car's
+  // mode equals the current one -- and after the first switch of the car's
   // life the mode IS already WIFI_AP_STA, so every later switch performed no
   // teardown at all. The machine now DROPS the mode (WIFI_AP is always
   // unequal to AP_STA, so the call always does real work), polls the core
@@ -559,10 +564,10 @@ public:
   // is preserved. Gate rule: `switch-teardown`.
   enum RejoinStep : uint8_t {
     REJOIN_STEP_IDLE = 0,
-    REJOIN_STEP_MODE,       // WiFi.mode(WIFI_AP) — drop the stale STA association
+    REJOIN_STEP_MODE,       // WiFi.mode(WIFI_AP) -- drop the stale STA association
     REJOIN_STEP_MODE_WAIT,  // poll WiFi.getMode() until the drop took (no radio)
-    REJOIN_STEP_AP,         // startOwnAP() — while the STA is down
-    REJOIN_STEP_RAISE,      // WiFi.mode(WIFI_AP_STA) — STA returns on a clean slate
+    REJOIN_STEP_AP,         // startOwnAP() -- while the STA is down
+    REJOIN_STEP_RAISE,      // WiFi.mode(WIFI_AP_STA) -- STA returns on a clean slate
     REJOIN_STEP_BEGIN,      // WiFi.begin(ssid, pass)
   };
 
@@ -640,7 +645,7 @@ void advanceRejoinStep();
   //
   // That is ESP_RST_TASK_WDT: `loop()` was blocked for more than 5 s, so the
   // watchdog fired and its action IS a reboot. It is not a crash and not a
-  // brownout — which is exactly what had been suspected for weeks. The fault is
+  // brownout -- which is exactly what had been suspected for weeks. The fault is
   // a BLOCKING CALL IN LOOP.
   //
   // `advanceRejoinStep()` above already solved this for the switch path: one
@@ -650,8 +655,8 @@ void advanceRejoinStep();
   //     WiFi.disconnect(); WiFi.mode(WIFI_AP); startOwnAP();
   //
   // i.e. a teardown plus a full WiFi driver RESTART plus a softAP bring-up,
-  // back to back. `WiFi.mode()` is the expensive one — it stops and restarts the
-  // driver — and doing that while an association is being torn down is the most
+  // back to back. `WiFi.mode()` is the expensive one -- it stops and restarts the
+  // driver -- and doing that while an association is being torn down is the most
   // expensive case there is.
   //
   // U-71 made this path far more likely to be taken: boot auto-join gives every
@@ -663,8 +668,8 @@ void advanceRejoinStep();
   enum GiveUpStep : uint8_t {
     GIVEUP_IDLE = 0,
     GIVEUP_DISCONNECT,  // WiFi.disconnect()
-    GIVEUP_MODE,        // WiFi.mode(WIFI_AP) — the driver restart, on its own
-    GIVEUP_AP,          // startOwnAP() — softAPConfig() + softAP()
+    GIVEUP_MODE,        // WiFi.mode(WIFI_AP) -- the driver restart, on its own
+    GIVEUP_AP,          // startOwnAP() -- softAPConfig() + softAP()
   };
   void giveUpStepMachine();
   uint8_t giveUpStep_;
@@ -680,7 +685,7 @@ void advanceRejoinStep();
   void abandonSwitchOnLowHeap();
 
   // U-75: name the blocking step BEFORE it runs. A hang produces no serial
-  // output of its own, so the last breadcrumb printed is the step that hung —
+  // output of its own, so the last breadcrumb printed is the step that hung --
   // which turns the next occurrence from a hunt into a diagnosis. This is the
   // cheap half of the fix; splitting the passes above is the real one.
   void noteRadioStep(const char* step);
@@ -699,7 +704,7 @@ void advanceRejoinStep();
   char lastGoodPass_[ROUTER_PASS_LEN];
 
   // Per-attempt association window and the retry cap. U-98 (2026-10-11): the
-  // boot auto-join and an explicit user switch now share the SAME full budget —
+  // boot auto-join and an explicit user switch now share the SAME full budget --
   // a power-up returns to the last-switched router, and an unreachable one ends
   // in the give-up path, which restores the own hotspot (up the whole time).
   unsigned long staTimeoutMs_;
@@ -707,15 +712,15 @@ void advanceRejoinStep();
   // R-12: the AP fallback broadcast id (2WD1MCar_WiFi, T-56) once started;
   // empty before.
   const char* apBroadcastId() const { return apName_.length() > 0 ? apName_.c_str() : ""; }
-  // R-13 (owner matrix 2026-09-15): the car's current reachable IP — the
+  // R-13 (owner matrix 2026-09-15): the car's current reachable IP -- the
   // joined station IP when WiFi is up, else the AP fallback (192.168.245.1
-  // since FIN-48 — previously the SDK default 192.168.4.1).
+  // since FIN-48 -- previously the SDK default 192.168.4.1).
   // Empties buf when neither is active. Rides `;IP=` on STATE lines and the
   // status JSON `ip` for the OLED / hand-held remote / app to display.
   void currentIp(char* buf, size_t bufLen);
   // R-12: ModeManager::sendState() reads WiFi truth (SSID / AP id) for STATE lines.
   static WebServerComm* instance() { return instanceForWs; }
-  // Connections-Hub (2026-09-28): the car's stable BOARD identity — the last
+  // Connections-Hub (2026-09-28): the car's stable BOARD identity -- the last
   // 6 hex digits of ESP.getEfuseMac() (uppercase), e.g. "1A2B3C". This is the
   // per-device profile key (`fw:<id>`) the app uses for WiFi-only cars. Rides
   // `;ID=` on STATE lines and the status JSON `id`. Stable across renames.
@@ -741,7 +746,7 @@ void advanceRejoinStep();
   // P6 (2026-10-17, owner item D): the car's EVENT-LOG verbs (system-hook
   // commands, every mode, every transport; replies ride STATE as REPLY=…):
   //
-  //   LOG / LOG?          `LOG;COUNT=<n>;CAP=12` — how many events the ring
+  //   LOG / LOG?          `LOG;COUNT=<n>;CAP=12` -- how many events the ring
   //                       holds and its hard cap.
   //   LOG;GET;<n>         newest-first window starting at entry n, three at a
   //                       time (the REPLY= slot holds ~190 bytes; bounded so
@@ -750,7 +755,7 @@ void advanceRejoinStep();
   //                       Each event is SIX comma fields (kind number, boot
   //                       counter, millis, free heap, reset reason, phase).
   //                       A car with NO events answers an empty `LOG;GET;
-  //                       0;<n>=0;` — honest, parseable, never a guess.
+  //                       0;<n>=0;` -- honest, parseable, never a guess.
   //   LOG;CLEAR           drop every stored event → `LOG;CLEARED`.
   //
   // Contract rule `event-log` pins the shapes; the app half is P7.
@@ -827,13 +832,13 @@ private:
   // U-108 Phase 7: stamp the app-provided epoch onto an ALREADY-OPEN writable
   // "botcfg" handle. NVS shares one handle per namespace, so the stamp must ride
   // the caller's open handle rather than opening a second one (U-77). No-op when
-  // the app has not synced (nowEpoch()==0) — an unsynced car stays unstamped.
+  // the app has not synced (nowEpoch()==0) -- an unsynced car stays unstamped.
   void stampConfigWrite(Preferences& p);
 
   // U-77: bounded HTTP serving. armHttpGuard() caps every write of the
   // CURRENT request's socket (SO_SNDTIMEO); serveRootBounded() additionally
   // caps the TOTAL time spent writing the ~18 kB page body, so a stalled or  // crawling client can never hold loop() past the task watchdog. On a
-  // hopeless link the page arrives truncated — the client is dead anyway,
+  // hopeless link the page arrives truncated -- the client is dead anyway,
   // and a truncated page beats a rebooted car.
 
   void armHttpGuard();
@@ -855,7 +860,7 @@ private:
   //
   // CORRECTION: this said "begin()/rejoinNetwork()" and "WIFI_STA_TIMEOUT_MS".
   // Both were wrong. `begin()` is a no-op stub ({ return true; }) that exists
-  // only to satisfy the pure virtual — nothing calls it, the real entry is
+  // only to satisfy the pure virtual -- nothing calls it, the real entry is
   // beginAlwaysOn(). And handle() resolves on `staTimeoutMs_`, which on the boot
   // path now uses the SAME full budget as an explicit switch (U-98, 2026-10-11).
   // Reading the old text would have meant budgeting the wrong number.
@@ -869,8 +874,8 @@ private:
   // U-95 Phase 2 (retry split): the retry's WiFi.disconnect() and
   // WiFi.begin() no longer share ONE handle() pass. The disconnect arms
   // this; the begin lands on the NEXT pass, with its own breadcrumb, so the
-  // two radio calls never run back to back inside one loop iteration — the
-  // U-75 shape that rebooted the car on the give-up path — and the begin
+  // two radio calls never run back to back inside one loop iteration -- the
+  // U-75 shape that rebooted the car on the give-up path -- and the begin
   // cannot race a driver that is still tearing the old association down.
   // Cleared by rejoinNetwork()/beginStation()/stop(): a deferred begin must
   // never outlive the request that armed it (the U-75 pattern).
@@ -881,13 +886,13 @@ private:
   uint8_t staRetryCount_;
   bool staGiveUpLogged_;
   // U-121 Phase E: true while the below-floor retry defer has been LOGGED for
-  // the current arm — one line per starvation episode, never one per pass
+  // the current arm -- one line per starvation episode, never one per pass
   // (a BT session could starve the heap for minutes; a log line every 10 s
   // for the whole session is noise). Cleared when a retry actually runs and
   // on every re-arm (beginStation/rejoinNetwork).
   bool staRetryDeferLogged_ = false;
   // U-121 Phase E2: switch-path defer bookkeeping (switchRadioMayRun()).
-  // Streak = the below-floor edge has been logged for THIS episode — one line
+  // Streak = the below-floor edge has been logged for THIS episode -- one line
   // per episode, never one per pass. Since = when the machine first found the
   // heap below the floor, the base of the SWITCH_HEAP_DEFER_MAX_MS box.
   bool switchDeferStreak_ = false;
@@ -906,10 +911,10 @@ private:
   //                    in NVS so a power restart keeps it.
   //
   // U-119 cleansing (2026-10-20): `pageOffAtBoot_` and `pageOffHeld_` are
-  // DELETED — write-only members. Four sites assigned them (constructor,
+  // DELETED -- write-only members. Four sites assigned them (constructor,
   // WIFICFG;WIFI;PAGE, loadStoredWifi(), setPageOff()) and NOTHING ever read
   // them; `pageServerIsHeld()`, their only reader, had zero callers in the
-  // repo. The heap-hold BEHAVIOUR they named never depended on them —
+  // repo. The heap-hold BEHAVIOUR they named never depended on them --
   // `pageServerMustBeHeld()` computes it live from heapReserve_, and the
   // serve path reads `pageOff_` directly (gate rule `page-state` pins both).
   //
@@ -957,10 +962,10 @@ private:
 
   // Public: is the webpage server currently allowed to serve?
   // U-117 (2026-10-20): DECLARATION MOVED to the public section above (same
-  // inline body) so ModeManager's STATE line can read it — see the note there.
+  // inline body) so ModeManager's STATE line can read it -- see the note there.
 
   // Public: is the page server currently waiting to be enabled (not yet
-  // allowed by the heap gate)? — U-119: DELETED with pageOffHeld_ (no
+  // allowed by the heap gate)? -- U-119: DELETED with pageOffHeld_ (no
   // callers); pageServerMustBeHeld() answers the live question instead.
 
   // Heap gate: should the page server be held back to protect the app's
@@ -985,7 +990,7 @@ private:
 // T-65 (round-9) said the car's OWN WiFi stays broadcast for the WHOLE
   // webserver session, even while a router is joined, "so the hotspot is never
   // hidden". U-86 later allowed parking it for power; U-105 (1.3.5) removed
-  // that entirely per the owner — the own hotspot is broadcast whenever the
+  // that entirely per the owner -- the own hotspot is broadcast whenever the
   // Wi-Fi transport is enabled, never "pure cost", always a way in.
   //
   // `apRunning_` = the softAP interface is up (the CLAIM, forced false in a few
@@ -1000,7 +1005,7 @@ private:
   bool otherLinkParked_ = false;
   // U-111: true while the AP radio is still on the low boot-window power
   // (startOwnAP() sets it; handle() raises to full power once, after the settle
-  // window — re-armed by every bring-up so a late softAP() also ends at full
+  // window -- re-armed by every bring-up so a late softAP() also ends at full
   // power).
   bool apTxPowerLow_;
 
@@ -1047,12 +1052,12 @@ private:
   // carrying it). scanCount_ is the raw pass count (diagnostics only).
   struct ScannedNetwork {
     char ssid[33];
-    // U-95 Phase 2: dedupe key — one row per RADIO (BSSID), not per NAME.
-    // Internal only: deliberately NOT in the SPP line or the status JSON —
+    // U-95 Phase 2: dedupe key -- one row per RADIO (BSSID), not per NAME.
+    // Internal only: deliberately NOT in the SPP line or the status JSON --
     // no consumer needs the radio's MAC; the table is name/rssi/channel truth.
     char bssid[18];  // "AA:BB:CC:DD:EE:FF"
     int32_t rssi;
-    // U-95 Phase 3: the channel this result arrived on — a table column the
+    // U-95 Phase 3: the channel this result arrived on -- a table column the
     // car can answer and a client cannot. WiFi.channel(i) at collect time,
     // while the scan results are still live in the driver.
     uint8_t channel;
@@ -1095,9 +1100,9 @@ private:
 
   // T-65 (round-9) + v2: bring the car's own hotspot (2WD1MCar_WiFi) up and
   // keep apRunning_/apName_ consistent. Idempotent; retried by handle() on a
-  // softAP failure (FIN-40/D1) — the AP is up for the WHOLE uptime in v2.
+  // softAP failure (FIN-40/D1) -- the AP is up for the WHOLE uptime in v2.
   void startOwnAP();
-  // T-66 (round-9) + v2: the reserved own-AP entry is ALWAYS listed — the
+  // T-66 (round-9) + v2: the reserved own-AP entry is ALWAYS listed -- the
   // web layer (and its routers list) is always-on, no longer SERVER-scoped.
   bool showReservedEntry() const;
 

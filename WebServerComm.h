@@ -447,7 +447,7 @@ public:
   bool forceApUp();
   // Driver FACTS the sketch's arbitration reads: live stations on the own AP,
   // and whether the beacon netif currently has an address at all.
-  uint8_t apStationCount();
+  uint8_t apStationCount() const;
   bool apIsUp();
   // The sketch's arbitration tells this module whether the SIBLING link (BT) is
   // parked, so linkCapCode() can report current simultaneous-link capacity.

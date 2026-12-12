@@ -611,6 +611,12 @@ bool WebServerComm::pageServerMustBeHeld() const {
   // starved by the page send; the page waits behind the scan.
   if (scanBusy_) return true;
 
+  // A phone joined to the hotspot must get the real page, not the ghost:
+  // association is exactly the moment it dials HTTP/WS (4WD parity,
+  // 2026-12-12). This bypass is only for this page gate; arbitration
+  // still does not count mere association as a live Wi-Fi client (S-04).
+  if (apRunning_ && apStationCount() > 0) return false;
+
   unsigned free = ESP.getFreeHeap();
   // PAGE_SERVE_HEAP_RESERVE = 4 kB is the margin the bounded page send
   // (F-77 budget) needs above the BT-engaged floor. A tiny-but-present
@@ -2524,7 +2530,7 @@ void WebServerComm::resumeAP() {
   Serial.println("[LINK] own AP re-opened - both links offered again");
 }
 
-uint8_t WebServerComm::apStationCount() { return WiFi.softAPgetStationNum(); }
+uint8_t WebServerComm::apStationCount() const { return WiFi.softAPgetStationNum(); }
 
 bool WebServerComm::apIsUp() { return WiFi.softAPIP() != IPAddress(0, 0, 0, 0); }
 
@@ -2581,6 +2587,23 @@ void WebServerComm::joinedSsid(char* out, size_t outLen) const {
 
 void WebServerComm::handle() {
   crashRtcMark("web");
+  // Station edge log (4WD parity, 2026-12-12): say when a phone joins or
+  // leaves the hotspot, throttled to one driver poll per second. This is
+  // evidence only; it changes no link decision.
+  {
+    static bool stationWasPresent = false;
+    static unsigned long lastStationPollMs = 0;
+    const unsigned long nowMsLog = millis();
+    if (apRunning_ && nowMsLog - lastStationPollMs >= 1000ul) {
+      lastStationPollMs = nowMsLog;
+      const bool stationNowLog = apStationCount() > 0;
+      if (stationNowLog != stationWasPresent) {
+        stationWasPresent = stationNowLog;
+        FW_LOG("[WIFI] AP station %s (free=%u)\n",
+               stationNowLog ? "joined" : "left", ESP.getFreeHeap());
+      }
+    }
+  }
   // No heap bail here. handleClient() and ws.loop() are the ONLY way a Wi-Fi
   // command reaches the car, and the only way an app/browser WebSocket completes
   // its handshake - so skipping them below a heap floor does not protect the

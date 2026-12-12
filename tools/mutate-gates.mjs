@@ -782,7 +782,7 @@ const mutants = [
     why: "the refusal is not LATCHED - the app can no longer tell a refusal from a link still coming up, so it cannot honestly say multi-connect is unavailable" },
 
   { id: "M112", rule: "link-admission", file: INO,
-    find: '    if (shouldStartWeb && btUp) {',
+    find: '    if (shouldStartWeb && btClientLive) {',
     repl: '    if (shouldStartWeb) {',
     why: "the Wi-Fi raise is no longer gated on admission - with Bluetooth up, Wi-Fi comes up unconditionally and the second-link freeze is back" },
 

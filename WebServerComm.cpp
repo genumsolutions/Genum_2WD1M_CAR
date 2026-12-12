@@ -2659,7 +2659,7 @@ void WebServerComm::handle() {
       staRetryCount_ = 0;
       staGiveUpLogged_ = false;
       staRetryDeferLogged_ = false;
-      FW_LOG_VERBOSE("WiFi connected, IP: %s\n", WiFi.localIP().toString().c_str());
+      Serial.printf("WiFi connected, IP: %s\n", WiFi.localIP().toString().c_str());
       updateExtraInfo();
       // R-16/pronto: the moment the STA truth changes, push STATE so the
       // remote + app mirrors (SSID/AP/IP rows) update same-second instead of

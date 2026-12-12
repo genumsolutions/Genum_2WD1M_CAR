@@ -340,7 +340,7 @@ constexpr uint32_t MOTOR_REVERSAL_DEADTIME_MS = 60u;
 
 // stall current the soft-start exists to limit.
 
-constexpr uint32_t MOTOR_MIN_DUTY_PERCENT = 25u;
+constexpr uint32_t MOTOR_MIN_DUTY_PERCENT = 60u;
 
 // This car's servo owns LEDC timer 1 / channel 2 at 16-bit (SteeringServo.cpp).
 

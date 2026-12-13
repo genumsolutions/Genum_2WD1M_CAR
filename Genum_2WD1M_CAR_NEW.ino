@@ -648,14 +648,30 @@ void loop() {
   bool btEn = webServerComm.btEnabled();
   if (!wifiEn && !btEn) wifiEn = true;  // clamp: never both off
   // U-129: a park belongs to the both-methods posture. The moment the owner
-  // turns one method off, no arbitration can own the link any more and the
-  // parked sibling is that method's business again — the chains below raise it.
+  // turns one method off, the parked sibling stays parked until the owner
+  // explicitly switches it back – the 4‑second idle hold prevents churn when
+  // a phone drops its link for a second (screen off, Wi‑Fi roaming).
+  // We only clear the parked flag after the link‑idle timer has elapsed.
   if (!(wifiEn && btEn) && (btParked || wifiParked)) {
-    btParked = false;
-    wifiParked = false;
-    webServerComm.setOtherLinkParked(false);
-    linkIdleSinceMs = 0;
-  }
+    // keep parked until the idle timer fires; do NOT clear it instantly
+    if (linkIdleSinceMs == 0) {
+      linkIdleSinceMs = millis();
+    } else if (millis() - linkIdleSinceMs < 4000) {
+      // still within the 4 s hold – do nothing, keep both parked
+    } else {
+      // 4 s elapsed – allow the sibling to come back
+      if (btParked) {
+        btParked = false;
+        webServerComm.setOtherLinkParked(false);
+      }
+      if (wifiParked) {
+        wifiParked = false;
+        // Wi‑Fi radio is turned on again only when the enforcement chain below
+        // decides it should start (it respects the owner’s one‑radio‑at‑a‑time rule).
+      }
+      linkIdleSinceMs = 0;
+    }
+
 
   // U-129: decide who OWNS the link before the enforcement chain, so a parked
   // sibling is not immediately "started because it is down" by it.

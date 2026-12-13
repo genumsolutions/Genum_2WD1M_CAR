@@ -673,18 +673,24 @@ void loop() {
     }
 
 
-  // U-129: decide who OWNS the link before the enforcement chain, so a parked
+    // U-129: decide who OWNS the link before the enforcement chain, so a parked
   // sibling is not immediately "started because it is down" by it.
   arbitrateLinkOwnership();
+  // When Bluetooth owns the link, force Wi-Fi handling off so the radio
+  // does not restart immediately and break the one-radio-at-a-time rule.
+  if (btParked) {
+    webUp = false;
+  }
 
   if (wifiEn && btEn) {
     // Both enabled: start whatever is down, idempotently. The own hotspot is
-    // ALWAYS a way in (never parked, U-105) and a stored router is (re)joined
-    // per boot_autojoin inside armBootAutoJoin().
-    // P4: admission is about adding a SECOND LIVE client, not bringing a
-    // parked transport back to standby. The web server remains up between
-    // clients, so webUp alone would incorrectly refuse Bluetooth after a
-    // Wi-Fi disconnect when the free heap is below the multi-link floor.
+      // ALWAYS a way in (never parked, U-105) and a stored router is (re)joined
+      // per boot_autojoin inside armBootAutoJoin().
+      // P4: admission is about adding a SECOND LIVE client, not bringing a
+      // parked transport back to standby. The web server remains up between
+      // clients, so webUp alone would incorrectly refuse Bluetooth after a
+      // Wi-Fi disconnect when the free heap is below the multi-link floor.
+
     const bool wifiClientLive = webServerComm.hasWsClients();
     const bool btClientLive = btUp && btComm.connected();
     bool shouldStartBt = false, shouldStartWeb = false;

@@ -14,8 +14,9 @@
       LFT: the servo turns left. Release: the servo returns to centre and the
       motor keeps running if the throttle pad is held.
 - [ ] **309-2 — steering is limited to 60 deg, default 30 deg.** On a wiped car
-      `/status` and the app show a 30 deg limit. Set `STEER60` (app or serial):
-      the servo stops at 30/150 (90 ± 60) and never further.
+      `/status` and the app show a 30 deg limit. Set the limit to 60 in the app
+      (it sends `STEER60`; the USB serial is OUTPUT ONLY, so a serial console
+      cannot send it): the servo stops at 30/150 (90 ± 60) and never further.
 - [ ] **309-3 — STATE carries the limit.** The serial log shows
       `STATE;MODE=2WD1M;SPD=…;STEER=30;TRIM=…`; change the limit and the next
       STATE reports the new number.

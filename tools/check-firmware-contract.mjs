@@ -1072,7 +1072,7 @@ if (!/wifiEnabledAtBoot\s*=\s*webServerComm\.wifiEnabled\(\)/.test(setupBody) ||
   fail("boot-transport-policy", "Bluetooth is gated behind heap admission at boot - reachability can be lost before a link exists");
 } else if (!/if\s*\(\s*wifiEnabledAtBoot\s*\)\s*webServerComm\.armBootAutoJoin\s*\(/.test(setupBody)) {
   fail("boot-transport-policy", "the boot auto-join can run while Wi-Fi is disabled");
-} else if (!/if\s*\(\s*webUp\s*\)\s*\{[\s\S]*?webServerComm\.handle\s*\(\s*\)/.test(bootPolicyLoopBody)) {
+} else if (!/if\s*\(\s*webUp\s*&&\s*!webServerComm\.radioDown\s*\(\s*\)\s*\)\s*\{[\s\S]*?webServerComm\.handle\s*\(\s*\)/.test(bootPolicyLoopBody)) {
   fail("boot-transport-policy", "the loop still pumps the Wi-Fi/HTTP/WS layer while the Wi-Fi transport is down");
 } else {
   pass("boot-transport-policy", "startup honors both persisted toggles, attempts both radios independently, and leaves Bluetooth-only operation free of Wi-Fi work");
@@ -1154,7 +1154,7 @@ if (!linkFloor) {
   // stripComments keeps STRING LITERALS (the defer log is one); code() blanks
   // them, which is exactly how this rule first failed on green source.
   const wscView = stripComments(wsc);
-  const retryAt = wscView.indexOf("staRetryCount_ < staRetryCap_");
+  const retryAt = wscView.lastIndexOf("staRetryCount_ < staRetryCap_");
   const retryBlock = retryAt >= 0 ? wscView.slice(retryAt, retryAt + 2500) : "";
   if (!staFloor) {
     fail("sta-retry-heap", "STA_RETRY_HEAP_FLOOR_BYTES is not defined in WebServerComm.h - the STA retry loop has no heap floor and churns WiFi.begin() into a starved heap again (the BT-on + Wi-Fi-drop freeze)");

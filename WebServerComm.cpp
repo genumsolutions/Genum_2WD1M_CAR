@@ -2520,6 +2520,21 @@ int WebServerComm::linkCapCode() const {
 // saved mode, the own hotspot and the web layer back when Bluetooth leaves.
 void WebServerComm::radioOffForBt() {
   if (radioDown_) return;
+  // 3.0.19 (owner: Bluetooth fails only when a router is the active network):
+  // stop every join machine BEFORE the driver dies, and mark the rejoin owed
+  // while a saved router is still wanted. The old code left the flags live:
+  // handle() never runs with the radio down, so nothing resolved them, and the
+  // first pass after the radio returned read them as a live join, parked
+  // Bluetooth at once, and the phone saw a Bluetooth timeout. With no saved
+  // router nothing is owed, so the car-hotspot case is untouched.
+  rejoinStep_ = REJOIN_STEP_IDLE;
+  giveUpStep_ = GIVEUP_IDLE;
+  connectingPending_ = false;
+  retryBeginPending_ = false;
+  bootScanArmed_ = false;
+  bootScanKicked_ = false;
+  pendingRejoin_ = hasStoredWifi_ && !staGiveUpLogged_ &&
+                   staRetryCount_ < staRetryCap_;
   suspendAP();
   WiFi.disconnect(true);
   WiFi.mode(WIFI_OFF);
@@ -2534,10 +2549,19 @@ void WebServerComm::radioOnAfterBt() {
   if (!wifiEnabled_) return;
   WiFi.mode(WIFI_AP_STA);
   startOwnAP();
-  // The router lease was dropped with the radio. WiFi.begin() with no
-  // arguments re-dials the credentials the driver already holds; a car with
-  // none simply stays on its own hotspot, which is the boot default too.
-  WiFi.begin();
+  // The router lease was dropped with the radio. Restart the owed rejoin run
+  // from a clean backoff through the normal step machine (it ends in
+  // WiFi.begin(storedSsid_, storedPass_)), never a bare WiFi.begin(): the
+  // driver credentials are gone with the mode drop, so a bare begin joined
+  // nothing and left pendingRejoin_ set for good. With nothing owed this is
+  // the old plain return to the own hotspot.
+  if (pendingRejoin_ && hasStoredWifi_) {
+    lastWifiRetryMs_ = millis();
+    rejoinNetwork();
+  } else {
+    startedAsAP = true;
+    WiFi.begin();
+  }
   resumeAP();
   Serial.printf("[LINK] Wi-Fi radio ON - both methods offered (free=%u)\n",
                 static_cast<unsigned>(ESP.getFreeHeap()));

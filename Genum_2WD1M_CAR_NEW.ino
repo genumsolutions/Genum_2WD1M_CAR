@@ -630,7 +630,12 @@ void loop() {
   // v2: the web layer is always available when its persisted transport switch
   // is ON. Do not pump Wi-Fi/HTTP/WS work in Bluetooth-only operation; the
   // Bluetooth transport and command/state path remain live independently.
-  if (webUp) {
+  // 3.0.19: never pump Wi-Fi work while Bluetooth owns the link. radioOffForBt
+  // takes the driver down, but webUp stays true, so handle() ran roadside
+  // state machines - and the owed router rejoin - against a dead driver the
+  // whole Bluetooth session. That is the router-only Bluetooth timeout. The
+  // rejoin is re-armed by radioOnAfterBt() when Bluetooth leaves.
+  if (webUp && !webServerComm.radioDown()) {
     crashRtcMark("web");
     webServerComm.handle();
   }

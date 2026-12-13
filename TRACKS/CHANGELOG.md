@@ -4,8 +4,49 @@
 
 Per-release firmware notes, newest first.
 
+## 3.0.19 (2026-12-13) - Bluetooth works when a saved router is the active network
 
+Status: **built, not yet device-tested.** Contract `0 gate failures total`;
+build `Sketch uses 1844114 bytes (58%)`. No car was connected to this laptop
+for a flash/boot check, so this is not yet proven on the car.
 
+Owner report: *"when the car is set to other external router as the active wifi
+network open to connect the car doesnt well to connect with the bluetooth and
+the bluetooth connection doesnt stand and breaks asap or doesnt even connect.
+but when the active wifi network open for connection [the car's own hotspot]
+... connects and switches ... pretty fine."*
+
+Cause found in code (2WD `WebServerComm` + sketch loop):
+
+1. `radioOffForBt()` powered the Wi-Fi driver down but left the saved-router
+   join flags live (`pendingRejoin_`, retry / connecting / rejoin-step signs).
+2. The sketch loop still called `webServerComm.handle()` while the radio was
+   down, so nothing resolved those flags during a Bluetooth session.
+3. On return, `radioOnAfterBt()` did a bare `WiFi.begin()`. The driver
+   credentials were gone with the mode drop, so a bare begin joined nothing
+   and left the join flag set.
+4. `arbitrateLinkOwnership()` then read that stale flag as a live join,
+   parked/stopped Bluetooth at once. The phone saw a Bluetooth timeout.
+   With no saved router (own hotspot only) nothing was owed, so it worked.
+
+Fix, narrow and local to this cause:
+
+- `radioOffForBt()` stops every join machine before the driver dies and marks
+  the rejoin owed only when a saved router is still wanted and its capped
+  budget is not spent. A settled router owes nothing.
+- The loop does not pump Wi-Fi work while `radioDown()` is true.
+- `radioOnAfterBt()` restarts an owed rejoin through the normal bounded step
+  machine (`rejoinNetwork()`, capped retries, give-up settles AP-only), and
+  never a bare `WiFi.begin()` for that case. With nothing owed it returns to
+  the own hotspot exactly as before.
+- Two contract-check patterns were updated to the new guard shape only; the
+  safety claims behind them are unchanged.
+
+Owner device test owed before this is called fixed: charge the pack first
+(brownout count was 18; never disable the brownout detector), put the car on
+the external router, connect Bluetooth first time (must hold), disconnect,
+then Wi-Fi to the router, then hotspot <-> router switch, then hotspot case.
+One flash for this phase only.
 
 
 ## 3.0.17 (2026-12-13) - the car's own page learns 2WD1M steering

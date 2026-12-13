@@ -148,8 +148,8 @@ Record every row in `TRACKS/DEVICE-TESTS.md` and in section 5 here.
 | R2 | one radio on at a time | PASS (owner) 2026-12-13 — BT on ⇒ `[LINK] Wi-Fi radio OFF` heap 24532→59364; Wi-Fi on ⇒ `[BT] stopped` heap 111720; idle ⇒ both open; no `API frozen` | 2026-12-13 |
 | R3 | reconnect card names method and network | code done in both apps; UI updated for method‑conditional tab | |
 | R4 | Connectivity tab add/switch network | tab rebuilt in both apps; RIGHT pane now shows Bluetooth details only when Bluetooth is selected, Wi‑Fi manager when Wi‑Fi is selected (code change in both repos); needs an app build on the phone to verify UI | 2026-12-13 |
-| R5 | first join of an external router | PASS (owner carries: owner confirmed working 2026-12-13 after unplug/replug; cold join log earlier showed `WiFi connected, IP: 192.168.1.230` with no BT visit) | 2026-12-13 |
-| R6 | lag, servo and motor together | FAIL | 2026-12-13 |
+| R5 | first join of an external router | PASS (owner confirmed working 2026-12-13 after unplug/replug; cold join log earlier showed `WiFi connected, IP: 192.168.1.230` with no BT visit) | 2026-12-13 |
+| R6 | lag, servo and motor together | PENDING - owner to test after 3.0.19 flash; firmware pushed 2026-12-13 |
 
 ### 5.1 Phase 1 flash (3.0.18) — evidence from the car
 

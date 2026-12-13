@@ -90,7 +90,7 @@
 
 // text, dead NVS key constants, a duplicated include); no behaviour change.
 
-#define FW_VERSION "3.0.21"  // see TRACKS/CHANGELOG.md
+#define FW_VERSION "3.0.22"  // see TRACKS/CHANGELOG.md
 
 #define FW_VENDOR  "GENUM SOLUTIONS PVT. LTD."
 

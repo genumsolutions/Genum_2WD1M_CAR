@@ -149,7 +149,7 @@ Record every row in `TRACKS/DEVICE-TESTS.md` and in section 5 here.
 | R3 | reconnect card names method and network | code done in both apps; UI updated for method‑conditional tab | |
 | R4 | Connectivity tab add/switch network | tab rebuilt in both apps; RIGHT pane now shows Bluetooth details only when Bluetooth is selected, Wi‑Fi manager when Wi‑Fi is selected (code change in both repos); needs an app build on the phone to verify UI | 2026-12-13 |
 | R5 | first join of an external router | PASS (owner confirmed working 2026-12-13 after unplug/replug; cold join log earlier showed `WiFi connected, IP: 192.168.1.230` with no BT visit) | 2026-12-13 |
-| R6 | lag, servo and motor together | PENDING - owner to test after 3.0.19 flash; firmware pushed 2026-12-13 |
+| R6 | lag, servo and motor together | PENDING - 3.0.19 code changes ready; owner flash and test |
 
 ### 5.1 Phase 1 flash (3.0.18) — evidence from the car
 

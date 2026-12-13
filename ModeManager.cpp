@@ -714,13 +714,18 @@ void ModeManager::sendStateOn(CommInterface& comm) {
   // v1.4.0: a queued provisioning reply (WIFICFG;STORED;… etc.) rides the
   // next STATE line as REPLY=<text> so it reaches the app over Bluetooth.
   if (pendingReply_[0] != '\0') {
-    snprintf(buf, sizeof(buf), "STATE;MODE=%s;SPD=%d;TRIM=%d;STATUS=%s%s%s;REPLY=%s\n",
-             getModeToken(), static_cast<int>(speed_), getTrim(), word,
+    // 2026-12-13: ;STEER=<limit> rides every STATE line. The app already parses
+    // a STEER key (carProtocol.ts telemetry) and the car's own page needs it to
+    // keep its steering buttons inside the stored limit (10..60, default 30).
+    // Without it both clients guessed, and a guess of 90 commanded a steering
+    // angle this car never accepts.
+    snprintf(buf, sizeof(buf), "STATE;MODE=%s;SPD=%d;STEER=%d;TRIM=%d;STATUS=%s%s%s;REPLY=%s\n",
+             getModeToken(), static_cast<int>(speed_), g_steerLimit, getTrim(), word,
              registryFor(currentMode_).isStub() ? ";CAP=STUB" : "", wifiKeys, pendingReply_);
     pendingReply_[0] = '\0';
   } else {
-    snprintf(buf, sizeof(buf), "STATE;MODE=%s;SPD=%d;TRIM=%d;STATUS=%s%s%s\n",
-             getModeToken(), static_cast<int>(speed_), getTrim(), word,
+    snprintf(buf, sizeof(buf), "STATE;MODE=%s;SPD=%d;STEER=%d;TRIM=%d;STATUS=%s%s%s\n",
+             getModeToken(), static_cast<int>(speed_), g_steerLimit, getTrim(), word,
              registryFor(currentMode_).isStub() ? ";CAP=STUB" : "", wifiKeys);
   }
   comm.write(buf, strlen(buf));

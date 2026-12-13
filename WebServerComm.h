@@ -286,6 +286,19 @@
 // heap the page server answers the ghost page instead of the ~18 kB
 // transfer, so loop() keeps feeding BT/WS/modeTicker.
 #define PAGE_SERVE_HEAP_RESERVE_BYTES 4096ul
+
+// Wi-Fi driver quiet zone (4WD parity 2026-12-12): the classic-BT controller
+// costs ~104 kB and the own softAP ~58 kB, so with both radios up the car runs
+// at ~20 kB free - the Wi-Fi driver cannot work there ("failed to post wifi
+// task" -> LoadProhibited panic). Below this floor NO Wi-Fi API call is made
+// (beacon stays up, needs no heap). Freeze enters below the floor, resumes
+// above resume OR after park hold. A phone on the hotspot overrides at once
+// and stays up while present.
+#define WIFI_API_HEAP_FLOOR_BYTES 29000ul
+#define WIFI_API_HEAP_RESUME_BYTES 30000ul
+#define WIFI_API_PARK_MIN_MS 5000ul
+#define WIFI_API_PARK_MAX_MS 60000ul
+
 // The root-page send loop: this many CONSECUTIVE zero-byte writes (one retry
 // gap each) ends the transfer for THIS pass. A client that moves resets the
 // count on every byte, so it keeps the full HTTP_BODY_BUDGET_MS; a reader that
@@ -413,6 +426,13 @@ public:
   // so it needs no gate change - `page-always-on` pins the Wi-Fi-ON serve path,
   // which the park never touches.
   bool pageServerIsOn() const { return !pageOff_ && !apSuspended_; }
+
+  bool apStationPresent();
+
+  void parkServingForBt();
+  void restoreServingAfterBt();
+
+  bool servingParked() const { return servingParked_; }
   // P4 (2026-10-17): heap guard for an accidental/concurrent second transport.
   // The normal U-129 app flow closes the incumbent before raising the target.
   // Returns false and latches the refusal when the heap cannot carry both.
@@ -1000,6 +1020,12 @@ private:
   // owns the link). Distinct from !apRunning_ ("not up yet / failed"): the
   // handle() retry ignores a suspended AP by design.
   bool apSuspended_ = false;
+  // U-129: the own AP is parked while the sibling transport (Bluetooth) owns the link.
+  // Only linkCapCode() reads it; servingParked_ controls whether the HTTP/WS
+  // stack is active while Bluetooth is live.
+  bool servingParked_ = false;
+  // U-129: millis() when serving was last parked (see WIFI_API_PARK_MIN_MS).
+  unsigned long servingParkedAtMs_ = 0;
   // U-129: the OTHER transport (Bluetooth) is parked by the same arbitration.
   // Only linkCapCode() reads it.
   bool otherLinkParked_ = false;

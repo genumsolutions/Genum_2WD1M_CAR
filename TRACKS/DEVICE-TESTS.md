@@ -3,6 +3,99 @@
 > Owner-at-the-bench sheets. Test order per standing rule: physical remote first — EXCEPT this
 > car, until O-3 (remote pairing update for `2WD1M Car`) lands → app-first for round 1.
 
+## 2026-12-13 round 3 — 3.0.17: page steering + 60/30 steer limits (DEVICE VERIFY PENDING)
+
+> Flashed over COM4 (MAC `08:f9:e0:e3:75:58`), hash verified, boot `boot=22` with
+> no new crash. Bin sha256 `9e82344b…`, sketch 1844454 B (58%). These are the
+> owner's own three reports from round 2.
+
+- [ ] **309-1 — ⭐ the page's right pad STEERS, it does not drive.** Open the
+      car's page, hold RGT: the servo turns right, the wheels do NOT turn. Hold
+      LFT: the servo turns left. Release: the servo returns to centre and the
+      motor keeps running if the throttle pad is held.
+- [ ] **309-2 — steering is limited to 60 deg, default 30 deg.** On a wiped car
+      `/status` and the app show a 30 deg limit. Set `STEER60` (app or serial):
+      the servo stops at 30/150 (90 ± 60) and never further.
+- [ ] **309-3 — STATE carries the limit.** The serial log shows
+      `STATE;MODE=2WD1M;SPD=…;STEER=30;TRIM=…`; change the limit and the next
+      STATE reports the new number.
+- [ ] **309-4 — the app's steer slider stops at 60 and starts at 30.** No value
+      above 60 can be selected. (Needs the rebuilt app; the installed build still
+      shows 90.)
+- [ ] **309-5 — BLOCKER: the car restarted twice on BROWNOUT while serving.**
+      Watch the log during rows 309-1..309-3. Three unsolicited restarts in the
+      first 40 min after the flash:
+      `[CRASH] boot=24 crash=4 reason=BROWNOUT ... lastphase='web'`
+      (`atMs=474145`), `boot=25 crash=5 reason=BROWNOUT ... lastphase='web'`
+      (`atMs=203268`) and `boot=26 crash=6 reason=BROWNOUT ... lastphase='web'`
+      (`atMs=198943`). Nothing was commanded over the page at that time (no
+      `[WIFI] AP station joined` line). A restart invalidates the row in
+      progress. Root cause is the supply, not the sketch: see
+      `organize/todo/2026-12-04-2wd-brownout-and-motion.md` H1/H2, and row
+      306-5 (rails) is still owed. Do not disable the brownout detector.
+
+## 2026-12-13 round 2 — 3.0.16 tethered: OLED idle blink restored (VERIFIED 308-1)
+
+> Flashed over COM3 (MAC `08:f9:e0:e3:75:58`), hash verified, boot clean
+> (`boot=17`, `crash=3` unchanged - the record is the old 3.0.7 one). Bin
+> sha256 `fc35284cf6307c2bf9e620f06427a85221c6db20d7d30a7c1417753af32591d4`.
+> Run these four rows first; they take about two minutes.
+
+- [x] **308-1 — ⭐ the idle screen blinks again (owner fault). PASS 2026-12-13.**
+      Owner confirmed on the bench after the 3.0.16 flash: the last two rows
+      alternate the Bluetooth data and the Wi-Fi data every ~1 s with no phone
+      connected. (Code: `Oled_1_3::advanceRotationPhases()` + the idle branch of
+      `redrawNow()`.)
+- [ ] **308-2 — a live link freezes the panel.** Connect over Bluetooth: the two
+      rows must hold the Bluetooth frame with no blinking. Disconnect: the
+      blink starts again within ~1 s.
+- [ ] **308-3 — one station line, not two.** Join `2WD1MCar_WiFi` and watch the
+      serial log: exactly ONE `[WIFI] AP station joined (free=...)` line per
+      join. A duplicate pair means the removed second poll is back.
+- [ ] **308-4 — the running image is 3.0.16.** OLED header and `/status` `"fw"`
+      both read `3.0.16`.
+
+## 2026-12-13 round — the bench car was still on 3.0.7; flash 3.0.15 (DEVICE VERIFY PENDING)
+
+> Owner testing on Bluetooth and Wi-Fi found the speed strip moving the car, a
+> reset that did not stick, Wi-Fi that would not join a second time, settings
+> back at defaults after reconnect, a restart while steering, a page with no
+> full-screen control, and a router switch that restarted the car. Root cause:
+> the car was running the **3.0.7** image (OLED `3.0.7`; `.build` bin dated Dec 5,
+> sha256 `d29f2ec4…`, the CI 3.0.7 app). This tree is **3.0.15** and already
+> carries the fixes (see `TRACKS/SESSION-2026-12-13-device-round.md`). Rebuild
+> and flash `flash-2wd.sh <PORT>`, then run the rows below. The speed-commit
+> token is also fixed app-side (`commitSpeed` now sends `#<n>`, not `SPD<n>`).
+
+- [ ] **307-4 — the flashed image is really 3.0.15.** OLED header and
+      `/status` `"fw"` both read `3.0.15`. If they read `3.0.7`, the flash did
+      not take and no row below tests this build.
+- [ ] **307-5 — ⭐ a speed commit does not drive the car.** With the car idle,
+      commit `#200` (app speed strip) and watch: the wheels must NOT move. Then
+      press the left D-pad F: the car drives at 200. Release (or `S`): it stops.
+      This is the owner's "changing speed to 200 made it move" fault.
+- [ ] **307-6 — ⭐ reset returns defaults and restarts.** Send `FACTORY;RESET`
+      (app or serial). Serial shows `[CMD] FACTORY;RESET`, then
+      `[FACTORY] botcfg namespace cleared - fresh start`, the app receives
+      `FACTORY;CLEARED`, and the car restarts within ~1.5 s. After the restart
+      `/status` shows the virgin defaults and a zero crash counter.
+- [ ] **307-7 — ⭐ Wi-Fi joins the second time, no power cycle.** Connect Wi-Fi,
+      disconnect from the app, then join `2WD1MCar_WiFi` again. The join must
+      complete. Repeat after a Bluetooth session (BT then Wi-Fi). Watch for
+      `[LINK] no live client - both methods open again`.
+- [ ] **307-8 — speed and steering survive a link drop.** Set a speed and a
+      `STEER` value, disconnect, reconnect: `/status` STATE echoes the same
+      `SPD` and `;STEER=`; the app does not fall back to defaults.
+- [ ] **307-9 — steering does not restart the car.** With the wheels raised,
+      hold a speed and sweep the right D-pad. No reset, `crash_count` unchanged.
+      If it resets, stop and run 306-5 rails before any ground motion.
+- [ ] **307-10 — a router switch keeps the car reachable.** Add a router, switch
+      to it, then back. The car joins without a restart and returns to the last
+      used network on the next boot (invariant 19 keeps it across a re-flash).
+- [ ] **307-11 — the page matches the phone.** With the page ON, the landscape
+      layout has both D-pad crosses, a full-screen control, and no asymmetric
+      empty column. Harvest the same screenshot the 4WD4M round uses.
+
 ## 2026-12-05 round — 3.0.7 flashed (version only; rail gate still owed)
 
 > Owner uploaded the 3.0.7 tree on 2026-12-05 and reports the OLED showing 3.0.7.

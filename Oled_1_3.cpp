@@ -128,25 +128,26 @@ void Oled_1_3::setExclusiveMode(bool exclusive) {
 // currentNetworkIndex, lastNetworkCycleMs) went with it, so nothing can
 // re-enable it.
 
-// U-107b (owner 2026-10-14): advance the rotation phases on the ~1 s clocks and
-// report whether the frame that is VISIBLE right now would change. This is the
-// piece that was missing: the phases used to advance ONLY inside redrawNow(),
-// and redrawNow() only ran from draw(), which only ran on a content change. An
-// idle car's status/extra rows are constant, so draw() stopped being called and
-// the alternation FROZE on one frame — exactly the owner's report ("it showed
-// the Wi-Fi info, then the Bluetooth info, then the Wi-Fi info again and stayed
-// there"). tick() now drives it every loop.
+// U-107b (owner 2026-10-14): advance the rotation phases on the ~1 s clocks.
+// When both BT + WiFi AP are idle, alternate between the two frames every second.
+// When a link is active, freeze the display on that link's frame.
 bool Oled_1_3::advanceRotationPhases(uint32_t nowMs) {
-  // U-107 (owner 2026-10-13): the last two rows follow the U-105 TRANSPORT
-  // TOGGLES, not the idle/link state. Both ON -> alternate the Bluetooth frame
-  // <=> the Wi-Fi frame; one ON -> that frame always; the U-105 clamp makes
-  // "both OFF" impossible.
-  // Parked for 2WD1M: the 4WD4M 3.0.15 rotation (idle alternates, a live link
-  // holds its own frame) is recorded in TRACKS/KNOWN_ISSUES.md, not enabled
-  // here yet. The flashed 3.0.12 behaviour is the stable static screen.
-  rotatePhase = (wifiOn && btOn) ? true : wifiOn;
+  // U-107 (owner 2026-10-13) - RESTORED 2026-12-13: with BOTH transports
+  // enabled and no controller linked, the last two rows alternate the
+  // Bluetooth frame and the Wi-Fi frame every ROTATE_INTERVAL_MS (owner:
+  // "showing turn by turn"). A live link freezes the panel on that link's
+  // frame (S-01), so there is no rotation then. With only one transport
+  // enabled that frame stays, which is what U-107 asked for.
+  if (linkConnected) return false;
+  if (!wifiOn || !btOn) return false;
+  if (lastRotateMs == 0) {
+    lastRotateMs = nowMs;
+    return false;
+  }
+  if (nowMs - lastRotateMs < ROTATE_INTERVAL_MS) return false;
   lastRotateMs = nowMs;
-  return false;
+  rotatePhase = !rotatePhase;
+  return true;
 }
 
 void Oled_1_3::tick() {
@@ -413,9 +414,17 @@ void Oled_1_3::redrawNow(int speed, bool connected) {
     u8g2->drawStr(leftX, lineBaseline[2], line3);
     u8g2->drawStr(leftX, lineBaseline[3], line4);
   } else {
-    // Idle / STA-only: show both methods at once, no blinking.
-    snprintf(line3, sizeof(line3), "Bluetooth : %s", BT_SPP_NAME);
-    snprintf(line4, sizeof(line4), "WiFi : %s", ssidText);
+    // U-107 (restored 2026-12-13): idle - alternate the two frames, one per
+    // second: the Bluetooth pair, then the Wi-Fi pair. With only one
+    // transport enabled that frame stays (no blink).
+    const bool showWifiFrame = (wifiOn != btOn) ? wifiOn : rotatePhase;
+    if (showWifiFrame) {
+      snprintf(line3, sizeof(line3), "WiFi : %s", ssidText);
+      snprintf(line4, sizeof(line4), "IP : %s", ipText);
+    } else {
+      snprintf(line3, sizeof(line3), "Bluetooth : %s", BT_SPP_NAME);
+      snprintf(line4, sizeof(line4), "Type : SPP");
+    }
 
     u8g2->setFont(fontBody);
     const int linkTextWide = usableW;

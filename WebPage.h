@@ -163,6 +163,12 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
     function handleTextLine(raw){
       var l = raw.trim();
       if(!l) return;
+      // 2WD1M (2026-12-13): STATE now carries ;STEER=<limit>. Keep the steering
+      // buttons inside the car's stored limit (10..60 deg; the car's default is
+      // 30) instead of a number this page guessed. Placed before the REPLY
+      // early-return so a STATE line with no reply still updates it.
+      var sm = l.match(/;STEER=(\d+)/);
+      if(sm) steerLimit = Math.max(10, Math.min(60, parseInt(sm[1], 10)));
       // NACK;E=UNKNOWN_MODE;ARG=<token>
       if(l.indexOf('NACK;') === 0 || l.indexOf('NACK:') === 0){
         var arg = (l.split(/[;:]/)[2] || '').replace(/^ARG=/,'');
@@ -397,27 +403,47 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
       if(ws && ws.readyState===WebSocket.OPEN) ws.send(cmd);
     }
     var holdInterval = null;
+    // 2WD1M (owner bench report 2026-12-13: *"the right side steering is moving
+    // the motors instead of turning the steering"*). The right pad used to send
+    // the single letters L/R, which ModeManager drives as a SKID (motor left /
+    // motor right). On this car the right pad IS the steering: it now sends
+    // SERVO<angle> exactly like the app's right pad - centre 90, deflection = the
+    // car's stored STEER limit (default 30 deg, ceiling 60). Releasing the pad
+    // re-centres the servo and does NOT stop the motor, so steering a moving car
+    // never cuts the throttle.
+    var steerLimit = 30;
+    function steerCmd(sign){
+      var lim = Math.max(10, Math.min(60, steerLimit));
+      return 'SERVO' + (90 + sign * lim);
+    }
+    function dirCmd(dir){
+      if(dir === 'left')  return steerCmd(-1);
+      if(dir === 'right') return steerCmd(1);
+      return dir.toUpperCase().charAt(0);   // F, B, S (throttle pad)
+    }
     function pressDir(dir, el){
       el.classList.add('pressed');
-      var cmd = dir.toUpperCase().charAt(0);
+      var cmd = dirCmd(dir);
       sendCmd(cmd);
       if (holdInterval) clearInterval(holdInterval);
       holdInterval = setInterval(function(){ sendCmd(cmd); }, 300);
     }
-    function releaseDir(el){
+    function releaseDir(dir, el){
       el.classList.remove('pressed');
       if (holdInterval) { clearInterval(holdInterval); holdInterval = null; }
-      sendCmd("S");
+      sendCmd((dir === 'left' || dir === 'right') ? 'SERVO90' : 'S');
     }
     function attachHold(id, dir){
       var el = document.getElementById(id);
       if(!el) return;
-      el.addEventListener('mousedown', function(e){ e.preventDefault(); pressDir(dir, el); });
-      el.addEventListener('mouseup',   function(e){ e.preventDefault(); releaseDir(el); });
-      el.addEventListener('mouseleave',function(e){ e.preventDefault(); releaseDir(el); });
-      el.addEventListener('touchstart',function(e){ e.preventDefault(); pressDir(dir, el); }, {passive:false});
-      el.addEventListener('touchend',  function(e){ e.preventDefault(); releaseDir(el); }, {passive:false});
-      el.addEventListener('touchcancel',function(e){ e.preventDefault(); releaseDir(el); }, {passive:false});
+      var down = function(e){ e.preventDefault(); pressDir(dir, el); };
+      var up   = function(e){ e.preventDefault(); releaseDir(dir, el); };
+      el.addEventListener('mousedown', down);
+      el.addEventListener('mouseup', up);
+      el.addEventListener('mouseleave', up);
+      el.addEventListener('touchstart', down, {passive:false});
+      el.addEventListener('touchend', up, {passive:false});
+      el.addEventListener('touchcancel', up, {passive:false});
     }
     var lastSlider=0;
     // T-51 slider throttle + T-61 (round-8): the DISPLAYED speed value and the

@@ -63,7 +63,9 @@ private:
   int16_t speed_ = 0;   // signed -255..255 (0 = stop): the throttle SETTING
   int servo_ = 90;      // 0..180, center 90
   int16_t trim_ = 0;    // R-19: −45..+45 steering offset
-  int steerLimit_ = 90; // R-20: max |servo − 90| (STEER token / car-persisted)
+  int steerLimit_ = 30; // R-20 / S-11: max |servo − 90| (STEER token / car-persisted).
+                        // 30 is STEER_LIMIT_DEFAULT (ceiling 60); the old 90 could
+                        // be commanded before ModeManager pushed the stored limit.
   uint32_t tripAccum_ = 0;   // Σ|speed| per moving second
   uint32_t tripSeconds_ = 0; // moving-seconds counter
   int maxSteer_ = 0;         // max |servo_ − 90| seen while moving

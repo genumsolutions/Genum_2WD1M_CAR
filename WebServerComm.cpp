@@ -34,6 +34,9 @@ static_assert(LOOP_TASK_WDT_TIMEOUT_MS - HTTP_BODY_BUDGET_MS >= 1000ul,
 
 WebServerComm* WebServerComm::instanceForWs = nullptr;
 
+// low for that call to survive (see WIFI_API_HEAP_FLOOR_BYTES).
+static volatile bool g_apStationSeen = false;
+
 // Connections-Hub: the stable board identity — last 6 hex of ESP.getEfuseMac()
 // in uppercase. Never changes across renames/AP-join/AP-fallback state, which
 // is exactly what the app needs to key a per-device profile on.
@@ -1636,6 +1639,19 @@ void WebServerComm::startOwnAP() {
   apName_ = apName;
   // P4/E1 (heap waterfall 4/6): the own softAP is up. startOwnAP() early-returns
   // while apRunning_, so this fires exactly on the transition, not every retry.
+  static bool apEventsHooked = false;
+  if (!apEventsHooked) {
+    apEventsHooked = true;
+    WiFi.onEvent([](WiFiEvent_t event) {
+      if (event == ARDUINO_EVENT_WIFI_AP_STACONNECTED) {
+        g_apStationSeen = true;
+      } else if (event == ARDUINO_EVENT_WIFI_AP_STADISCONNECTED) {
+        g_apStationSeen = false;
+      }
+    });
+  }
+  // P4/E1 (heap waterfall 4/6): the own softAP is up. startOwnAP() early-returns
+  // while apRunning_, so this fires exactly on the transition, not every retry.
   heapWaterfall(HEAPW_STAGE_AP);
   // U-74: advertise by name. Re-published on every network change, so the
   // advertisement is never stale - see startMdns() for why the drive deck cannot
@@ -1660,6 +1676,13 @@ void WebServerComm::init() {
   server.on("/mode", [this]() { handleMode(); });
   server.on("/status", [this]() { handleStatus(); });
   server.onNotFound([this]() { handleNotFound(); });
+
+  server.on("/health", [this]() {
+    armHttpGuard();
+    char body[64];
+    snprintf(body, sizeof(body), "OK free=%u mode=2WD1M\n", (unsigned)ESP.getFreeHeap());
+    server.send(200, "text/plain", body);
+  });
 
   setupWebSocket();
 }
@@ -2587,30 +2610,55 @@ void WebServerComm::joinedSsid(char* out, size_t outLen) const {
 
 void WebServerComm::handle() {
   crashRtcMark("web");
-  // Station edge log (4WD parity, 2026-12-12): say when a phone joins or
-  // leaves the hotspot, throttled to one driver poll per second. This is
-  // evidence only; it changes no link decision.
-  {
-    static bool stationWasPresent = false;
-    static unsigned long lastStationPollMs = 0;
-    const unsigned long nowMsLog = millis();
-    if (apRunning_ && nowMsLog - lastStationPollMs >= 1000ul) {
-      lastStationPollMs = nowMsLog;
-      const bool stationNowLog = apStationCount() > 0;
-      if (stationNowLog != stationWasPresent) {
-        stationWasPresent = stationNowLog;
-        FW_LOG("[WIFI] AP station %s (free=%u)\n",
-               stationNowLog ? "joined" : "left", ESP.getFreeHeap());
-      }
-    }
-  }
+  // 2026-12-13: a SECOND copy of the station-edge log stood here and called
+  // `apStationCount()` (a driver call - WiFi.softAPgetStationNum()) once a
+  // second with NO heap guard, below the very floor this function documents as
+  // the reason not to touch the driver. It also duplicated every "AP station
+  // joined/left" line, because the poll below logs the same edges. Removed; the
+  // single heap-safe poll below (apStationPresent, AP event flag) is the log.
   // No heap bail here. handleClient() and ws.loop() are the ONLY way a Wi-Fi
   // command reaches the car, and the only way an app/browser WebSocket completes
   // its handshake - so skipping them below a heap floor does not protect the
   // run-time, it silently disconnects the transport ("connects, then nothing").
   // The floor lives inside broadcastStatus(), time-boxed, where a defer costs
   // cadence and never the link.
-  if (serverRunning) server.handleClient();
+  static bool wifiApiFrozen = false;
+  const unsigned freeHeapNow = ESP.getFreeHeap();
+  // A phone on the hotspot must find serving UP: it dials HTTP/WS right
+  // after associating, and below the floor apStationPresent() reads only
+  // the AP event flag (no driver call), so this poll is heap-safe. While
+  // a station is present the freeze must neither enter nor hold - serving
+  // at ~20 kB is the state that always served the page; parking again on
+  // heap alone made the listener flap every park-hold cycle (measured
+  // 2026-12-12: 27,830 freeze/resume pairs in ~26 min, HTTP/WS/mDNS
+  // flapping so a Wi-Fi dial often landed on a dead listener).
+  const bool stationNow = apStationPresent();
+  static bool stationWasPresent = false;
+  if (stationNow != stationWasPresent) {
+    stationWasPresent = stationNow;
+    FW_LOG("[WIFI] AP station %s (free=%u)\n", stationNow ? "joined" : "left", freeHeapNow);
+  }
+  if (!wifiApiFrozen && !stationNow && freeHeapNow < WIFI_API_HEAP_FLOOR_BYTES) {
+    wifiApiFrozen = true;
+    FW_LOG("[WIFI] API frozen: free=%u < floor=%u (beacon only until heap returns)\n", freeHeapNow, static_cast<unsigned>(WIFI_API_HEAP_FLOOR_BYTES));
+    // Freeing the serving stack buys ~7 kB (19.9 kB -> 27.4 kB); with the AP
+    // suspended while Bluetooth runs this path is a last-resort guard only.
+    parkServingForBt();
+  } else if (wifiApiFrozen &&
+             (stationNow ||
+              ((freeHeapNow >= WIFI_API_HEAP_RESUME_BYTES &&
+                (millis() - servingParkedAtMs_) >= WIFI_API_PARK_MIN_MS) ||
+               (millis() - servingParkedAtMs_) >= WIFI_API_PARK_MAX_MS))) {
+    wifiApiFrozen = false;
+    FW_LOG("[WIFI] API resumed: free=%u\n", freeHeapNow);
+    // The park above (or suspendAP) stopped the listeners; bring serving
+    // back on this same edge, or the page/WS stay dead until some other
+    // path happens to restore them.
+    if (servingParked_ && !apSuspended_) restoreServingAfterBt();
+  }
+  const bool wifiApiOk = !wifiApiFrozen;
+
+  if (wifiApiOk && serverRunning) server.handleClient();
   // U-95 Phase 1b: a fresh window for the one call here nobody can tune.
   // ws.loop() can sit inside a partial-frame read for up to
   // WEBSOCKETS_TCP_TIMEOUT (5000 ms — the library's own TU, untunable from the
@@ -4056,4 +4104,41 @@ snprintf(buf, bufLen,
       // fetch (P7 reads LOG;GET windows; 0 = nothing stored, say so honestly).
       static_cast<unsigned long>(carLogCount())
   );
+}
+
+bool WebServerComm::apStationPresent() {
+  if (!apRunning_) return false;
+  if (ESP.getFreeHeap() >= WIFI_API_HEAP_FLOOR_BYTES) {
+    return WiFi.softAPgetStationNum() > 0;
+  }
+  return g_apStationSeen;
+}
+
+void WebServerComm::parkServingForBt() {
+  if (servingParked_) return;
+  servingParked_ = true;
+  servingParkedAtMs_ = millis();
+  if (serverRunning) {
+    server.stop();
+    serverRunning = false;
+  }
+  ws.close();
+  ws.disconnect();
+  stopMdns();
+  Serial.printf("[LINK] BT live - HTTP/WS/mDNS parked, beacon kept (free=%u)\n", static_cast<unsigned>(ESP.getFreeHeap()));
+}
+
+void WebServerComm::restoreServingAfterBt() {
+  if (!servingParked_) return;
+  servingParked_ = false;
+  servingParkedAtMs_ = 0;
+  if (!wifiEnabled_ || apSuspended_) return;
+  lastApRetryMs_ = millis() - AP_RETRY_INTERVAL_MS;
+  if (!serverRunning) {
+    server.begin();
+    serverRunning = true;
+    ws.begin();
+  }
+  if (!mdnsRunning_ && !mdnsPending_) startMdns();
+  Serial.printf("[LINK] serving restored - page/WS back up (free=%u)\n", static_cast<unsigned>(ESP.getFreeHeap()));
 }

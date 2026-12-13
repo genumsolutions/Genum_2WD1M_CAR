@@ -8,6 +8,54 @@ Per-release firmware notes, newest first.
 
 
 
+## 3.0.17 (2026-12-13) - the car's own page learns 2WD1M steering
+
+Owner report: *"the cars own wifi doesnt know about the 2wd1m mode like the app
+knows and the right side steering is moving the motors instead of turning the
+steering. also the max steering should be 60 degree only and the default
+stearing should be 30 degree."*
+
+- **The right pad on the car's page steers now.** It sent the single letters
+  `L`/`R`, which `ModeManager` drives as a SKID (`Action::LEFT/RIGHT` on the
+  motor) - on this car there is no skid, there is a steering servo. The pad now
+  sends `SERVO<90±limit>`, exactly like the app's right pad, and releasing it
+  sends `SERVO90` (centre) instead of `S`, so steering no longer cuts the
+  throttle. The throttle pad keeps `F`/`B`/`S`.
+- **STATE carries `;STEER=<limit>`.** Neither client could read the car's steer
+  limit: the app's `carProtocol` already parsed a `STEER` key that the car never
+  sent, and the page had to guess. It now rides every STATE line, so the page
+  keeps its steering inside the stored limit and the app mirrors car truth.
+- **Steering limits are 60 max / 30 default everywhere.** The firmware already
+  said `STEER_LIMIT_MAX 60` and `STEER_LIMIT_DEFAULT 30` (S-11), but the two apps
+  still allowed 90, so the slider offered values the car clamped away. Both apps
+  now use 60/30 and both typecheck. `TwoWD1M.h`'s constructor default 90 -> 30.
+- `FW_VERSION` 3.0.16 -> **3.0.17**.
+
+## 3.0.16 (2026-12-13) - tethered round
+
+Owner report during device testing: "the initial screen is not blinking like it
+used to, to show the Wi-Fi and the Bluetooth data in the last two lines, turn by
+turn".
+
+- **Last two rows blink again (U-107 restored).** Idle with BOTH transports
+  enabled: the panel alternates the Bluetooth frame (`Bluetooth : <name>` /
+  `Type : SPP`) and the Wi-Fi frame (`WiFi : <ssid>` / `IP : <ip>`) every
+  1 s (`ROTATE_INTERVAL_MS`). 3.0.15 had narrowed `advanceRotationPhases()` to
+  "both transports OFF" - a state the U-105 clamp makes impossible - and drew
+  both rows statically, so the alternation could never run. A live link still
+  freezes the panel on that link's frame (S-01), and with one transport
+  enabled that frame stays.
+- **Removed a duplicate station poll.** `WebServerComm::handle()` held a second
+  copy of the station-edge log that called `apStationCount()`
+  (`WiFi.softAPgetStationNum()`, a driver call) once a second with no heap
+  guard, below the floor this file names as the reason not to touch the driver.
+  It also printed every "AP station joined/left" line twice. The heap-safe
+  `apStationPresent()` poll below it remains the single source.
+- **Repaired 11 CR-only line breaks** in `Oled_1_3.cpp` left by the previous
+  rotation edit (GCC accepted them as whitespace, so the block was one
+  unreadable line).
+- `FW_VERSION` 3.0.15 -> **3.0.16**. Flashed over COM3, hash verified.
+
 ## 3.0.15 (2026-12-12)
 
 Ported from 4WD4M 3.0.19 after the device test (the earlier fixes were noted

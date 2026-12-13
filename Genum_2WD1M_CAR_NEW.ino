@@ -671,14 +671,14 @@ void loop() {
       }
       linkIdleSinceMs = 0;
     }
+  }
 
-
-    // U-129: decide who OWNS the link before the enforcement chain, so a parked
+  // U-129: decide who OWNS the link before the enforcement chain, so a parked
   // sibling is not immediately "started because it is down" by it.
   arbitrateLinkOwnership();
   // When Bluetooth owns the link, force Wi-Fi handling off so the radio
   // does not restart immediately and break the one-radio-at-a-time rule.
-  if (btParked) {
+  if (wifiParked) {
     webUp = false;
   }
 

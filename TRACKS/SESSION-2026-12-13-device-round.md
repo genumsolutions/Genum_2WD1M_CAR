@@ -236,6 +236,16 @@ Boot after the write: `[EV] BOOT boot=23`, `Restored mode=2WD1M`,
 Uptime at the three resets: 7.9 min, 3.4 min, 3.3 min. The crash count is
 climbing about every 3-8 min while the page listeners are up.
 
+At 15:35 the same day the counter read `boot=33 crash=12`: **nine** brownout
+restarts since the flash, about one every 3-4 minutes. The counter climbs while
+the car sits idle, so this is not a command the owner sends.
+
+**Power advice for the next round:** run the car from its battery pack and keep
+the USB cable for the log only. A laptop USB port delivers 500 mA; the servo
+holding centre, the Wi-Fi AP and the BT stack together can exceed that, and the
+3.3 V rail then dips below the detector. If the car is already on the pack and
+the restarts continue, measure the rails (row 306-5) before any other test.
+
 - Both are `rst:0x3 (SW_RESET)` with `reset reason: BROWNOUT` — a supply-rail
   event, not a panic and not a watchdog. Uptime at the reset was ~7.9 min and
   ~3.4 min, so it is not a fixed timer.

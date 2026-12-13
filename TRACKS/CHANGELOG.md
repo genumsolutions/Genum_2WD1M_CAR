@@ -4,6 +4,34 @@
 
 Per-release firmware notes, newest first.
 
+## 3.0.20 (2026-12-13) - Bluetooth holds on a saved router (loop fix)
+
+Status: **built, contract-green, flashed app-only after checks; owner BT test owed.**
+Live log proof (2026-12-13, 3.0.19 on the external router): every Bluetooth
+connect repeated one cycle about every minute - `[LINK] own AP parked -
+Bluetooth owns` + `Wi-Fi radio OFF`, `[HEAPW] spp-connected`, about 1 s later
+`[BT] stopped`, AP reopened, `Wi-Fi radio ON`, `Wi-Fi owns the link`,
+`[EV] LINK-DOWN bt`, then rejoin to router IP, `no live client - both methods
+open again`, BT advertising, `LINK-UP bt`. Hotspot case in the same log held.
+
+Cause: 3.0.19 `radioOffForBt()` marks the saved-router rejoin owed
+(`pendingRejoin_ = true`) while the radio is off. `staJoinInProgress()` then
+returned true for that owed flag, so `arbitrateLinkOwnership()` read a live
+Wi-Fi join, stopped Bluetooth, and `radioOnAfterBt()` restarted the rejoin
+through the step machine, which kept the flag true - a self-feeding loop.
+With no saved router nothing is owed, which is why the hotspot case worked.
+
+Fix, one guard: `staJoinInProgress()` returns false while `radioDown_` is
+true. An owed rejoin is not a live join. The rejoin still runs when the radio
+returns, unchanged. The Remote app was traced too: on an SPP drop it raises
+the reconnect dialog only and never auto-dials, so the app is not a cause.
+The 4WD car has no radio-off-for-BT path, so it has no copy of this loop.
+
+Owner device test owed before this is called fixed: charge the pack first
+(brownout detector stays on; wheels up), router active, connect Bluetooth
+once - must hold with no `[BT] stopped` within 10 s on serial - disconnect,
+then Wi-Fi to the router, then hotspot case. No push until the owner says so.
+
 ## 3.0.19 (2026-12-13) - Bluetooth works when a saved router is the active network
 
 Status: **built, not yet device-tested.** Contract `0 gate failures total`;

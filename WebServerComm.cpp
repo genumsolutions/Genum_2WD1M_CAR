@@ -1933,6 +1933,12 @@ void WebServerComm::updateApPowerPolicy() {
 // then handled by switchRadioMayRun()'s 32 kB floor, so Bluetooth can come up
 // instead of being held off for the whole retry budget.
 bool WebServerComm::staJoinInProgress() const {
+  // 3.0.20: while the radio is OFF for Bluetooth, an owed router rejoin
+  // (pendingRejoin_) is NOT a live join. Reading it as one made
+  // arbitrateLinkOwnership() stop Bluetooth ~1 s after every router-case
+  // connect, then rejoin, then repeat - the brief-connect-then-blink loop.
+  // The owed rejoin still runs when the radio returns (radioOnAfterBt).
+  if (radioDown_) return false;
   return connectingPending_ || retryBeginPending_ || pendingRejoin_ ||
          rejoinStep_ != REJOIN_STEP_IDLE || giveUpStep_ != GIVEUP_IDLE;
 }

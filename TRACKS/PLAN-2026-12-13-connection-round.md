@@ -133,8 +133,52 @@ Record every row in `TRACKS/DEVICE-TESTS.md` and in section 5 here.
 | Row | Test | Owner result | Date |
 |-----|------|--------------|------|
 | R1 | BT/Wi-Fi switch and reconnect | PASS | 2026-12-13 |
-| R2 | one radio on at a time | code built (3.0.18), not flashed | |
+| R2 | one radio on at a time | 3.0.18 flashed and verified 2026-12-13 (USB back, `Hash of data verified`); device test with the owner waiting | 2026-12-13 |
 | R3 | reconnect card names method and network | code done in both apps, needs a build | |
-| R4 | Connectivity tab add/switch network | not run (Phase 4) | |
+| R4 | Connectivity tab add/switch network | tab rebuilt in both apps (see 5.1); needs an app build on the phone | 2026-12-13 |
 | R5 | first join of an external router | FAIL first try; PASS after a Bluetooth visit | 2026-12-13 |
 | R6 | lag, servo and motor together | FAIL | 2026-12-13 |
+
+### 5.1 Phase 1 flash (3.0.18) — evidence from the car
+
+Flash 2026-12-13 16:5x, port COM4, `esptool write_flash 0x10000`:
+`Wrote 1844144 bytes ... Hash of data verified.`
+
+Passive log `organize/logs/2wd-3.0.18-phase1.log` (logger started after the
+reset, so the first boot lines are missing):
+
+```
+WiFi connected, IP: 192.168.1.230      <- joined the saved router on boot
+[LINK] no live client - both methods open again (free=115104)
+[HEAPW] bt-stack free=22056 max=11252
+[POWER] Bluetooth advertising (both transports on)
+[EV] LINK-UP boot=10 ms=10199 heap=21664 phase='bt
+[HEAPW] both-links free=20900 max=11252
+[HEAP] status broadcast deferred (free=18780, floor=20000)
+[HEAP] status broadcast resumed (free=21268)
+```
+
+- No `[WIFI] API frozen` line at all. The old loop (freeze < 29000, resume
+  > 30000) is gone from the code, so it cannot come back.
+- The car reached its router on this boot with no Bluetooth visit. One boot is
+  not proof for R5; the owner's cold-boot test decides it.
+- Idle state is correct: both radios open, ~21 KB free, status broadcast slowed
+  for 22 s by its own heap guard and then resumed.
+
+### 5.2 Phase 4 — Connectivity tab rebuilt (both apps)
+
+Commit `feat(connectivity): one link at a time` in `genumsolutions-app` and
+`genumsolutions-remote`.
+
+- The tab has two states only. With no link: both method cards (Bluetooth and
+  Wi-Fi) and the network manager, dimmed with one line that says it needs a
+  link. With a link: one live card (method, network, address, "the other radio
+  is off, disconnect to offer both again") and the manager, which stays the one
+  place to switch, add, edit or forget a network.
+- Deleted the read-only "Added networks" list: it showed the same routers the
+  manager list shows.
+- The paired-Bluetooth list renders only while nothing is connected.
+- Checks: `tsc --noEmit` exit 0 in both apps; connection tests 224/224 (app)
+  and 218/218 (remote) pass.
+- Not checked: the rendered screen. There is no Android build on this laptop,
+  so the owner must install a build to see it.

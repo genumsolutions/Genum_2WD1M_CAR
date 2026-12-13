@@ -133,8 +133,8 @@ Record every row in `TRACKS/DEVICE-TESTS.md` and in section 5 here.
 | Row | Test | Owner result | Date |
 |-----|------|--------------|------|
 | R1 | BT/Wi-Fi switch and reconnect | PASS | 2026-12-13 |
-| R2 | one radio on at a time | not run (Phase 1) | |
-| R3 | reconnect card names method and network | not run (Phase 3) | |
+| R2 | one radio on at a time | code built (3.0.18), not flashed | |
+| R3 | reconnect card names method and network | code done in both apps, needs a build | |
 | R4 | Connectivity tab add/switch network | not run (Phase 4) | |
 | R5 | first join of an external router | FAIL first try; PASS after a Bluetooth visit | 2026-12-13 |
 | R6 | lag, servo and motor together | FAIL | 2026-12-13 |

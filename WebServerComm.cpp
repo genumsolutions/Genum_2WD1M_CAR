@@ -2512,6 +2512,37 @@ int WebServerComm::linkCapCode() const {
 // the station side). This is a temporary park that only touches the beacon, and
 // resumeAP() puts the same beacon back. The HTTP server is stopped with it so a
 // parked AP cannot answer on a stale interface; resumeAP() re-begins it.
+// 2026-12-13 (Phase 1): Wi-Fi and Bluetooth are never used in parallel.
+// suspendAP() only parks the beacon; the Wi-Fi driver and its heap stay up,
+// so with Bluetooth serving the car still ran both radios (free heap ~27 kB,
+// web layer starved, lag on every command). The owner's rule is literal: the
+// radio goes OFF. WIFI_OFF releases the driver, and radioOnAfterBt() puts the
+// saved mode, the own hotspot and the web layer back when Bluetooth leaves.
+void WebServerComm::radioOffForBt() {
+  if (radioDown_) return;
+  suspendAP();
+  WiFi.disconnect(true);
+  WiFi.mode(WIFI_OFF);
+  radioDown_ = true;
+  Serial.printf("[LINK] Wi-Fi radio OFF - Bluetooth owns the link (free=%u)\n",
+                static_cast<unsigned>(ESP.getFreeHeap()));
+}
+
+void WebServerComm::radioOnAfterBt() {
+  if (!radioDown_) return;
+  radioDown_ = false;
+  if (!wifiEnabled_) return;
+  WiFi.mode(WIFI_AP_STA);
+  startOwnAP();
+  // The router lease was dropped with the radio. WiFi.begin() with no
+  // arguments re-dials the credentials the driver already holds; a car with
+  // none simply stays on its own hotspot, which is the boot default too.
+  WiFi.begin();
+  resumeAP();
+  Serial.printf("[LINK] Wi-Fi radio ON - both methods offered (free=%u)\n",
+                static_cast<unsigned>(ESP.getFreeHeap()));
+}
+
 void WebServerComm::suspendAP() {
   if (apSuspended_) return;
   apSuspended_ = true;
@@ -2622,7 +2653,6 @@ void WebServerComm::handle() {
   // run-time, it silently disconnects the transport ("connects, then nothing").
   // The floor lives inside broadcastStatus(), time-boxed, where a defer costs
   // cadence and never the link.
-  static bool wifiApiFrozen = false;
   const unsigned freeHeapNow = ESP.getFreeHeap();
   // A phone on the hotspot must find serving UP: it dials HTTP/WS right
   // after associating, and below the floor apStationPresent() reads only
@@ -2638,27 +2668,17 @@ void WebServerComm::handle() {
     stationWasPresent = stationNow;
     FW_LOG("[WIFI] AP station %s (free=%u)\n", stationNow ? "joined" : "left", freeHeapNow);
   }
-  if (!wifiApiFrozen && !stationNow && freeHeapNow < WIFI_API_HEAP_FLOOR_BYTES) {
-    wifiApiFrozen = true;
-    FW_LOG("[WIFI] API frozen: free=%u < floor=%u (beacon only until heap returns)\n", freeHeapNow, static_cast<unsigned>(WIFI_API_HEAP_FLOOR_BYTES));
-    // Freeing the serving stack buys ~7 kB (19.9 kB -> 27.4 kB); with the AP
-    // suspended while Bluetooth runs this path is a last-resort guard only.
-    parkServingForBt();
-  } else if (wifiApiFrozen &&
-             (stationNow ||
-              ((freeHeapNow >= WIFI_API_HEAP_RESUME_BYTES &&
-                (millis() - servingParkedAtMs_) >= WIFI_API_PARK_MIN_MS) ||
-               (millis() - servingParkedAtMs_) >= WIFI_API_PARK_MAX_MS))) {
-    wifiApiFrozen = false;
-    FW_LOG("[WIFI] API resumed: free=%u\n", freeHeapNow);
-    // The park above (or suspendAP) stopped the listeners; bring serving
-    // back on this same edge, or the page/WS stay dead until some other
-    // path happens to restore them.
-    if (servingParked_ && !apSuspended_) restoreServingAfterBt();
-  }
-  const bool wifiApiOk = !wifiApiFrozen;
+  // 2026-12-13 (Phase 1, owner connection round): the heap-driven
+  // freeze/resume valve is GONE. With both radios up, free heap sits at
+  // ~27 kB -- just under the 29 kB floor -- so the valve froze the web
+  // layer, the resume freed ~0.6 kB, and it froze again on the next pass.
+  // A Wi-Fi dial then landed on a dead listener ("the car did not answer at
+  // that address") and every command stalled behind the churn. Serving at
+  // ~20 kB is the state that has always served this page, and the brownout
+  // detector is untouched, so the car now always serves. The one radio at a
+  // time rule (see radioOffForBt) is what buys the heap back.
 
-  if (wifiApiOk && serverRunning) server.handleClient();
+  if (serverRunning) server.handleClient();
   // U-95 Phase 1b: a fresh window for the one call here nobody can tune.
   // ws.loop() can sit inside a partial-frame read for up to
   // WEBSOCKETS_TCP_TIMEOUT (5000 ms — the library's own TU, untunable from the

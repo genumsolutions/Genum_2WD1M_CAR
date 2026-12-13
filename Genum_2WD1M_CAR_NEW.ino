@@ -544,7 +544,7 @@ static void arbitrateLinkOwnership() {
       if (wifiParked) {
         // The station path came back while BT owned the link (the owner joined a
         // router, or the app reached the car over one): Wi-Fi takes over.
-        webServerComm.resumeAP();
+        webServerComm.radioOnAfterBt();
         wifiParked = false;
       }
       webServerComm.setOtherLinkParked(true);
@@ -557,13 +557,14 @@ static void arbitrateLinkOwnership() {
 
   if (btLive) {
     if (!wifiParked) {
-      webServerComm.suspendAP();
+      // 2026-12-13 (Phase 1, owner connection round): the rule is literal --
+      // while Bluetooth serves, the Wi-Fi radio is OFF, not parked. Parking
+      // kept both radios running at ~27 kB and starved the web layer, which
+      // is why the page and the app looked dead while Bluetooth worked.
+      webServerComm.radioOffForBt();
       wifiParked = true;
       btParked = false;
       webServerComm.setOtherLinkParked(true);
-      Serial.printf("[LINK] Bluetooth owns the link - own AP parked until "
-                    "disconnect (free=%u)\n",
-                    static_cast<unsigned>(ESP.getFreeHeap()));
     }
     return;
   }
@@ -578,7 +579,7 @@ static void arbitrateLinkOwnership() {
   }
   if (now - linkIdleSinceMs < LINK_OWNER_HOLD_MS) return;
   if (wifiParked) {
-    webServerComm.resumeAP();
+    webServerComm.radioOnAfterBt();
     wifiParked = false;
   }
   if (btParked) {

@@ -462,6 +462,14 @@ public:
   // Undo suspendAP(): clear the park and let the ONE existing AP bring-up path
   // (handle()'s FIN-40/D1 retry -> startOwnAP()) re-create the beacon this pass.
   void resumeAP();
+  // 2026-12-13 (Phase 1): Wi-Fi and Bluetooth are never used in parallel.
+  // radioOffForBt() parks the AP AND powers the Wi-Fi driver down (WIFI_OFF),
+  // so only one radio runs while Bluetooth serves. radioOnAfterBt() puts the
+  // saved mode, the own hotspot and the web layer back. The owner's Wi-Fi
+  // setting is never changed by either.
+  void radioOffForBt();
+  void radioOnAfterBt();
+  bool radioDown() const { return radioDown_; }
   // 3.0.4 boot fallback: re-prove and re-open the own hotspot if the normal
   // beginAlwaysOn/startOwnAP pass leaves no live AP interface.
   bool forceApUp();
@@ -645,6 +653,8 @@ public:
   // BT_STA_FROM_BT_ACTIVE_FREEZE_QUESTION in Config.h records the freeze-bench
   // question and is NOT toggled here.
   bool wifiEnabled_ = DEFAULT_WIFI_ENABLED;
+  // 2026-12-13: the Wi-Fi radio is off because Bluetooth owns the link.
+  bool radioDown_ = false;
   bool btEnabled_ = DEFAULT_BT_ENABLED;
   bool bootAutojoin_ = false;
   // P4: latched when admitSecondLink() refuses a second transport.

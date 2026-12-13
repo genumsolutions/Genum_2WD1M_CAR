@@ -648,49 +648,27 @@ void loop() {
   bool btEn = webServerComm.btEnabled();
   if (!wifiEn && !btEn) wifiEn = true;  // clamp: never both off
   // U-129: a park belongs to the both-methods posture. The moment the owner
-  // turns one method off, the parked sibling stays parked until the owner
-  // explicitly switches it back – the 4‑second idle hold prevents churn when
-  // a phone drops its link for a second (screen off, Wi‑Fi roaming).
-  // We only clear the parked flag after the link‑idle timer has elapsed.
+  // turns one method off, no arbitration can own the link any more and the
+  // parked sibling is that method's business again — the chains below raise it.
   if (!(wifiEn && btEn) && (btParked || wifiParked)) {
-    // keep parked until the idle timer fires; do NOT clear it instantly
-    if (linkIdleSinceMs == 0) {
-      linkIdleSinceMs = millis();
-    } else if (millis() - linkIdleSinceMs < 4000) {
-      // still within the 4 s hold – do nothing, keep both parked
-    } else {
-      // 4 s elapsed – allow the sibling to come back
-      if (btParked) {
-        btParked = false;
-        webServerComm.setOtherLinkParked(false);
-      }
-      if (wifiParked) {
-        wifiParked = false;
-        // Wi‑Fi radio is turned on again only when the enforcement chain below
-        // decides it should start (it respects the owner’s one‑radio‑at‑a‑time rule).
-      }
-      linkIdleSinceMs = 0;
-    }
+    btParked = false;
+    wifiParked = false;
+    webServerComm.setOtherLinkParked(false);
+    linkIdleSinceMs = 0;
   }
 
   // U-129: decide who OWNS the link before the enforcement chain, so a parked
   // sibling is not immediately "started because it is down" by it.
   arbitrateLinkOwnership();
-  // When Bluetooth owns the link, force Wi-Fi handling off so the radio
-  // does not restart immediately and break the one-radio-at-a-time rule.
-  if (wifiParked) {
-    webUp = false;
-  }
 
   if (wifiEn && btEn) {
     // Both enabled: start whatever is down, idempotently. The own hotspot is
-      // ALWAYS a way in (never parked, U-105) and a stored router is (re)joined
-      // per boot_autojoin inside armBootAutoJoin().
-      // P4: admission is about adding a SECOND LIVE client, not bringing a
-      // parked transport back to standby. The web server remains up between
-      // clients, so webUp alone would incorrectly refuse Bluetooth after a
-      // Wi-Fi disconnect when the free heap is below the multi-link floor.
-
+    // ALWAYS a way in (never parked, U-105) and a stored router is (re)joined
+    // per boot_autojoin inside armBootAutoJoin().
+    // P4: admission is about adding a SECOND LIVE client, not bringing a
+    // parked transport back to standby. The web server remains up between
+    // clients, so webUp alone would incorrectly refuse Bluetooth after a
+    // Wi-Fi disconnect when the free heap is below the multi-link floor.
     const bool wifiClientLive = webServerComm.hasWsClients();
     const bool btClientLive = btUp && btComm.connected();
     bool shouldStartBt = false, shouldStartWeb = false;

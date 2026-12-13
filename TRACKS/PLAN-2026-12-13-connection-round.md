@@ -49,18 +49,6 @@ the Wi-Fi is switching and reconnecting properly."
   Bluetooth stack is stopped, heap rises to ~110 KB, and the same Wi-Fi connect
   works. Report 4 and report 5 have this one root cause.
 
-- Router‑switch freeze: changing the phone's Wi‑Fi network and connecting through
-  the app can cause the car to appear "not connected". A manual power cycle (unplug
-  USB, wait, replug) often restores the connection. This is most likely caused by the
-  brown‑out detector tripping when the router‑switch command draws extra current; if the
-  battery is weak the car restarts and the app then sees "no link". Check battery voltage
-  if this happens repeatedly.
-
-- App‑car state sync speed: after a successful connect or router switch, the app may
-  take up to the next scan cycle (~5 s) to reflect the new car state (IP, SSID, link mode).
-  To speed up sync, the hub can immediately read `/status` after connect completion rather
-  than waiting for the scheduled scan.
-
 ## 3. Phases
 
 Each phase is one build, one flash, one set of rows. Nothing else changes in the
@@ -145,11 +133,11 @@ Record every row in `TRACKS/DEVICE-TESTS.md` and in section 5 here.
 | Row | Test | Owner result | Date |
 |-----|------|--------------|------|
 | R1 | BT/Wi-Fi switch and reconnect | PASS | 2026-12-13 |
-| R2 | one radio on at a time | PASS (owner) 2026-12-13 — BT on ⇒ `[LINK] Wi-Fi radio OFF` heap 24532→59364; Wi-Fi on ⇒ `[BT] stopped` heap 111720; idle ⇒ both open; no `API frozen` | 2026-12-13 |
-| R3 | reconnect card names method and network | code done in both apps; UI updated for method‑conditional tab | |
-| R4 | Connectivity tab add/switch network | tab rebuilt in both apps; RIGHT pane now shows Bluetooth details only when Bluetooth is selected, Wi‑Fi manager when Wi‑Fi is selected (code change in both repos); needs an app build on the phone to verify UI | 2026-12-13 |
-| R5 | first join of an external router | PASS (owner confirmed working 2026-12-13 after unplug/replug; cold join log earlier showed `WiFi connected, IP: 192.168.1.230` with no BT visit) | 2026-12-13 |
-| R6 | lag, servo and motor together | PENDING - 3.0.19 code changes ready; owner flash and test |
+| R2 | one radio on at a time | 3.0.18 flashed and verified 2026-12-13 (USB back, `Hash of data verified`); device test with the owner waiting | 2026-12-13 |
+| R3 | reconnect card names method and network | code done in both apps, needs a build | |
+| R4 | Connectivity tab add/switch network | tab rebuilt in both apps (see 5.1); needs an app build on the phone | 2026-12-13 |
+| R5 | first join of an external router | FAIL first try; PASS after a Bluetooth visit | 2026-12-13 |
+| R6 | lag, servo and motor together | FAIL | 2026-12-13 |
 
 ### 5.1 Phase 1 flash (3.0.18) — evidence from the car
 

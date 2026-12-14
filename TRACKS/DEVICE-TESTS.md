@@ -3,6 +3,22 @@
 > Owner-at-the-bench sheets. Test order per standing rule: physical remote first — EXCEPT this
 > car, until O-3 (remote pairing update for `2WD1M Car`) lands → app-first for round 1.
 
+## 2026-12-14 guide round — 2WD1M FW 3.0.23, links only (owner report: ALL PASS)
+
+> Source: `organize/docs/GUIDE-ALL-TESTS-2026-12-14.md` Part 3. Owner said
+> "everything passed properly" on 2026-12-14. Links only: no driving, no
+> steering. Motion stays blocked by row 306-5 (rail measurement), which
+> this round did not test and does not close. Older rows that need extra
+> readings (serial, `/status` values) stay open until recorded.
+
+- [x] **Guide Test 1 — Bluetooth link holds 30 s.** PASS 2026-12-14 (owner report).
+- [x] **Guide Test 2 — Wi-Fi to Bluetooth in same session.** PASS 2026-12-14 (owner report).
+- [x] **Guide Test 3 — Bluetooth to Wi-Fi in same session.** PASS 2026-12-14 (owner report).
+- [x] **Guide Test 4 — reset confirm over Bluetooth.** PASS 2026-12-14 (owner report).
+- [x] **Guide Test 5 — router add shows on OLED; delete over Bluetooth; stays gone after restart.** PASS 2026-12-14 (owner report).
+- [x] **Guide Test 6 — bottom message no jump; Connectivity reaches bottom line.** PASS 2026-12-14 (owner report).
+
+
 ## 2026-12-13 round 3 — 3.0.17: page steering + 60/30 steer limits (DEVICE VERIFY PENDING)
 
 > Flashed over COM4 (MAC `08:f9:e0:e3:75:58`), hash verified, boot `boot=22` with

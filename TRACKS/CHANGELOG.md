@@ -24,9 +24,9 @@ Per-release firmware notes, newest first.
   crash=31` lines are the old RTC record, not a new crash. Logs:
   `organize/logs/2wd-flash-3023-2026-12-14.log`,
   `organize/logs/2wd-boot-3023-2026-12-14.log`.
-- **Status: flashed, NOT device-tested.** Owner phone retest owed: reset
-  confirm over Bluetooth (router add/switch/delete already worked on this
-  car; retest to confirm no regression).
+- **Status: device-tested 2026-12-14.** The owner confirmed the reset
+  over Bluetooth. Router add/switch/delete still work on this car, so there
+  is no regression.
 
 ## 3.0.22 (2026-12-14) - webpage layout: data in the middle, pads at the ends
 

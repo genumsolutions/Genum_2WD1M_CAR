@@ -573,8 +573,14 @@ void ModeManager::sendState() {
   // failed call and is the only way a client that has just gone away can still
   // receive a final frame; the periodic tick only runs while something is live,
   // so this does not spray writes at an idle car.
+  // 2026-12-14 (owner device test): the REPLY= is delivered to BOTH
+  // transports before it is cleared. Clearing it on the first write meant
+  // a reset confirmed over Bluetooth lost its FACTORY;CLEARED line here
+  // (Wi-Fi writes first, even with nobody listening), so the app timed out
+  // and reported "not confirmed" while the car had already wiped + rebooted.
   if (comm_) sendStateOn(*comm_);
   if (auxComm_ && auxComm_ != comm_) sendStateOn(*auxComm_);
+  pendingReply_[0] = '\0';
 }
 
 void ModeManager::sendStateOn(CommInterface& comm) {
@@ -722,7 +728,7 @@ void ModeManager::sendStateOn(CommInterface& comm) {
     snprintf(buf, sizeof(buf), "STATE;MODE=%s;SPD=%d;STEER=%d;TRIM=%d;STATUS=%s%s%s;REPLY=%s\n",
              getModeToken(), static_cast<int>(speed_), g_steerLimit, getTrim(), word,
              registryFor(currentMode_).isStub() ? ";CAP=STUB" : "", wifiKeys, pendingReply_);
-    pendingReply_[0] = '\0';
+    // Cleared in sendState() after BOTH transports wrote (2026-12-14 fix).
   } else {
     snprintf(buf, sizeof(buf), "STATE;MODE=%s;SPD=%d;STEER=%d;TRIM=%d;STATUS=%s%s%s\n",
              getModeToken(), static_cast<int>(speed_), g_steerLimit, getTrim(), word,

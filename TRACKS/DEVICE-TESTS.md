@@ -3,6 +3,14 @@
 > Owner-at-the-bench sheets. Test order per standing rule: physical remote first — EXCEPT this
 > car, until O-3 (remote pairing update for `2WD1M Car`) lands → app-first for round 1.
 
+## 2026-12-14 drive test — PASS (owner report); rail test still open
+
+- [x] **Drive test.** Owner drove the 2WD car. Drive works fine.
+  PASS 2026-12-14 (owner report).
+- [ ] **Rail test 306-5 — still open.** Owner said "later" for the meter
+  measurement. Do the measurement before more driving or steering.
+  Older rows that need extra readings stay open.
+
 ## 2026-12-14 landscape webpage check — PASS (owner report)
 
 - [x] **Landscape webpage on phone.** Open the car webpage in landscape.

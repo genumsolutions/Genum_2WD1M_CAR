@@ -4,6 +4,30 @@
 
 Per-release firmware notes, newest first.
 
+## 3.0.23 (2026-12-14) - reset reply sent on both links before it is cleared
+
+- Same car-side fault as 4WD 3.0.23, first half only. The 2WD already has
+  `radioOffForBt()` / `radioOnAfterBt()` / `radioDown_` (3.0.19/3.0.20), so
+  no radio port was needed here.
+- **Reset reply:** `ModeManager::sendStateOn()` cleared the REPLY text after
+  the FIRST transport write. Wi-Fi writes first, so a Bluetooth
+  `FACTORY;CLEARED` confirm was erased before Bluetooth got it, and the app
+  reported the reset as not confirmed. The REPLY is now cleared in
+  `sendState()` only after BOTH transports wrote.
+- Evidence: contract 0 gate failures, webpage PASS. Build (local core
+  3.3.12, huge_app): Sketch 1846914 B (58%); bin contains only 3.0.23.
+  CI (core 4.0.0) success, run 49237239257. Commit `f364699`.
+- **Flashed 2026-12-14:** COM3, MAC `08:f9:e0:e3:75:58` confirmed, app-only
+  at 0x10000, 111.2 s, `Hash of data verified`, exit 0. Boot read clean:
+  boot=101, mode 2WD1M, speed 185, own AP 2WD1MCar_WiFi, servo D27 ready,
+  Bluetooth `2WD1M Car` up, stored router available. The `OTHER_WDT
+  crash=31` lines are the old RTC record, not a new crash. Logs:
+  `organize/logs/2wd-flash-3023-2026-12-14.log`,
+  `organize/logs/2wd-boot-3023-2026-12-14.log`.
+- **Status: flashed, NOT device-tested.** Owner phone retest owed: reset
+  confirm over Bluetooth (router add/switch/delete already worked on this
+  car; retest to confirm no regression).
+
 ## 3.0.22 (2026-12-14) - webpage layout: data in the middle, pads at the ends
 
 Landscape only; no protocol, mode, or script change. The two data blocks

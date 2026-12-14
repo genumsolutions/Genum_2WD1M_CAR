@@ -7,8 +7,10 @@
 
 - [x] **Drive test.** Owner drove the 2WD car. Drive works fine.
   PASS 2026-12-14 (owner report).
-- [ ] **Rail test 306-5 — still open.** Owner said "later" for the meter
-  measurement. Do the measurement before more driving or steering.
+- [ ] **Rail test 306-5 — steps 1-4 PASS, step 5 open.** Owner report
+  2026-12-14: car is OK till step 4 (cold boot, servo sweep alone, motor
+  alone). Combined drive + steering (step 5) is the fault. Owner has no
+  voltage meter; use tethered log testing (alternative method).
   Older rows that need extra readings stay open.
 
 ## 2026-12-14 landscape webpage check — PASS (owner report)

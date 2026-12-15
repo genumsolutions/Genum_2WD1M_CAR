@@ -28,6 +28,12 @@ Per-release firmware notes, newest first.
   reason=BROWNOUT` (old RTC record of the open power fault, not a new
   crash from this flash), mode 2WD1M restored, own AP up, Wi-Fi joined
   saved router, Bluetooth advertising. Bench lock test still owed by owner.
+- **Connected-car check 2026-12-15 (COM3):** read-only app partition at
+  0x10000 contains 3.0.24. RTS resets gave `boot=142/143 crash=54`
+  (unchanged by reset), but the last fault record is `reason=BROWNOUT`
+  (`task=loopTask heap=109688 minHeap=11968 atMs=533916`). Crash count was
+  44 at the flash and is 54 now = 10 new fault resets; rail test 306-5
+  stays open. Lock bench test still owed (needs phone app + page).
 - Evidence: webpage JS PASS, firmware contract 0 gate failures (both cars).
   Fleet twin: 4WD4M 3.0.25 carries the same page timers and lock.
 

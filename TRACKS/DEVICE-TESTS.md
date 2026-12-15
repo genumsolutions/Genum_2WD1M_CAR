@@ -21,6 +21,30 @@ hash mismatch, gate failure, push failure), do these things in order:
 7. Never hide a failure. Never say a test passed unless you saw it pass.
 8. If the same step fails twice, stop and ask the owner. Do not loop.
 
+## 2026-12-15 connected-car check — 3.0.24 confirmed, new BROWNOUT evidence (306-5 open)
+
+- Owner connected the 2WD car on COM3 (USB-SERIAL CH340) on 2026-12-15.
+- Board identity: esptool connected on COM3, ESP32 MAC `08:f9:e0:e3:75:58`
+  (the 2WD1M board), boot banner `Restored mode=2WD1M`.
+- Flashed image check: read-only app partition at 0x10000 (1,900,544 bytes),
+  the image contains `3.0.24`; log `organize/logs/2wd-app-read-2026-12-15.log`.
+  (First try at 460800 baud failed: "Unable to verify flash chip
+  connection"; retry at 115200 succeeded, exit 0.)
+- Two RTS resets: `boot=142 crash=54` and `boot=143 crash=54`; the crash
+  counter did not rise on reset. **But the last fault record is
+  `reason=BROWNOUT`, task `loopTask`, `rtc: marks=0 phase='' heap=109688
+  minHeap=11968 atMs=533916`.** At the 3.0.24 flash earlier crash was 44;
+  now it is 54 = **10 new fault resets since the flash**, so the brownout
+  fault is still real. Rail test 306-5 stays OPEN. Do not disable brownout.
+  Logs: `organize/logs/boot-com3-now.log`, `boot-com3-reset2.log`.
+- The car was on its own AP (`2WD1MCar_WiFi`); PC was on the home router,
+  so the telephone app/page lock bench test could not be driven from the
+  PC. The bench rows for 3.0.24 stay unchecked until the owner does them
+  on the phone: app drive first, page steer ignored while app drives, page
+  S stops and frees the lock, then page drives again. Passive serial log:
+  `organize/logs/2wd-bench-lock-2026-12-15.log`.
+- 4WD flash still owed: COM3 is the 2WD board; no 4WD board connected.
+
 ## 2026-12-15 owner report — drive + steering together (306-5 step 5 detail; row stays open)
 
 - [ ] **Combined drive + steering fault (owner report 2026-12-15).**

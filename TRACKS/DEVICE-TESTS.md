@@ -3,6 +3,54 @@
 > Owner-at-the-bench sheets. Test order per standing rule: physical remote first — EXCEPT this
 > car, until O-3 (remote pairing update for `2WD1M Car`) lands → app-first for round 1.
 
+## Failure habit (owner rule, 2026-12-15, for every next session)
+
+If a step fails in between (build tool missing, wrong port, old file,
+hash mismatch, gate failure, push failure), do these things in order:
+
+1. Stop. Do not flash or push any file you are not sure about.
+2. Say the failure plainly to the owner: what step, what error text.
+3. Check only the facts: board MAC, COM port, file time and size,
+   version string inside the file. Facts beat memory.
+4. Fix the cause in the smallest way. Examples from 2026-12-15:
+   arduino-cli was not on PATH (found at C:/project/.tools), the old
+   .build app file was from Dec 14 before the fix (rebuilt fresh),
+   the clean-flash script erases routers (used app-only flash instead).
+5. Re-run only the failed step. Read the full result. Check exit code.
+6. Write the failure and the fix in this log and in the car changelog.
+7. Never hide a failure. Never say a test passed unless you saw it pass.
+8. If the same step fails twice, stop and ask the owner. Do not loop.
+
+## 2026-12-15 owner report — drive + steering together (306-5 step 5 detail; row stays open)
+
+- [ ] **Combined drive + steering fault (owner report 2026-12-15).**
+  Forward or reverse together with steering: the motor or the steering can
+  stop, or the motor moves while steering is very slow. Many fast button
+  presses can also restart the car. This matches rail test 306-5 step 5.
+  Slow steering under drive fits the 3.0.8 slew limit (at motor duty at or
+  above 60 percent the servo moves at most 2 degrees per 10 ms); recorded as
+  a candidate cause, not proven. The restart on fast presses needs the
+  tethered log reset reason and crash count. Do not disable brownout
+  detection. Owner has no voltage meter; use tethered log testing.
+- **Fixes written 2026-12-15 (owner approved lock; NOT flashed, NOT bench
+  verified).** Page: throttle and steering resend on separate 50 ms timers
+  (was one shared 300 ms). Firmware one-control lock: first drive source
+  (Bluetooth or Wi-Fi page/app) owns the car; the other source's drive,
+  SERVO, SPD and `#` speed commands are ignored until the owner sends stop
+  (S / SPD0) or is silent past the 2 s failsafe. Stop always works from
+  either source. Setup and connection commands are unchanged. Motor ramp
+  (250 ms) and servo slew limit are unchanged (owner chose safe). This does
+  not close 306-5 step 5. Bench rows for the new build: drive from app only,
+  then steer from page only must be ignored while app still sends; page
+  stop S must stop the car; release by stop, then page must drive again.
+- **Owner power wiring (2026-12-15, confirmed 2026-12-15 follow-up):** one 2S pack made from 2 x 3.7 V batteries total in one 2S battery
+  holder only. The one pack feeds the L298N and also
+  feeds an LM2596 buck set to 5.35 V; the buck feeds the ESP32 and the servo in
+  parallel. OLED is fed from the ESP32 3.7 V side. Parts: 2WD chassis,
+  ESP32, L298N, 1 BO motor, 1 servo, LM2596, 1.3 inch monochrome OLED,
+  mode toggle push button, one 2S holder, ball bearings, jumper cables.
+  See Readme section 5.
+
 ## 2026-12-14 drive test — PASS (owner report); rail test still open
 
 - [x] **Drive test.** Owner drove the 2WD car. Drive works fine.

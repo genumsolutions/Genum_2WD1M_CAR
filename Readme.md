@@ -1,4 +1,4 @@
-Version 3.0.1
+Version 3.0.24
 
 # 2WD1M Car — Genum_2WD1M_CAR_NEW (v2 fleet reference design)
 
@@ -20,7 +20,7 @@ no donor tags** (fresh git history, owner ruling R-2). The donor repo remains un
 | Bluetooth SPP name | **`2WD1M Car`** (PIN 1234) — `Config.h` `BT_SPP_NAME` (U-110: the phone list, the OLED and the app must all show this exact mixed-case name; re-pair once after a rename) |
 | Wi-Fi AP SSID | **`2WD1MCar_WiFi`** (open) — `Config.h` `WIFI_AP_NAME` (1.3.5: the ONE own-hotspot name; donor `WirelessCar_Wifi` and older `4WDCar_Wifi` fully removed) |
 | AP subnet | **192.168.245.1/24** (NOT 192.168.4.x — phone-side subnet collision is a proven past bug; the .244 subnet belongs to the WIRELESS car so two cars can coexist) |
-| FW_NAME / FW_VERSION | `2WD1M Car` / `3.0.1` — `Config.h` |
+| FW_NAME / FW_VERSION | `2WD1M Car` / `3.0.24` — `Config.h` |
 
 ## 3. Modes (fleet 9-token registry + CAPS)
 
@@ -56,8 +56,12 @@ Legacy alias `BT`/`BLUETOOTH` → 4WD4M still accepted (fleet convention).
   is not in this repo; `TRACKS/` is the surviving record.)
 
 ## 5. Materials / Pins / Libraries
-ESP32 DevKit, L298N driving **2 brushed motors** (differential drive), one steering servo on
-D27 (LEDC timer 1 — see `SteeringServo.cpp`), 1.3" SH1106 OLED (I2C), Li-ion pack. Pins in
+Owner-confirmed build (2026-12-15): 2WD chassis with ball bearings, ESP32
+DevKit, L298N motor driver, 1 BO rear drive motor, 1 steering servo on D27
+(LEDC timer 1 — see `SteeringServo.cpp`), LM2596 buck converter set to
+5.35 V, 1.3" monochrome SH1106 OLED (I2C), mode toggle push button on pin 33
+(`SWITCH_PIN` in `Config.h`), one 2S pack: 2 x 3.7 V batteries total in one 2S battery holder only (owner confirm 2026-12-15), ball bearings, and jumper cables. Power wiring: the one 2S pack (2 x 3.7 V batteries total in one holder) feeds the L298N; the same pack also feeds the LM2596, and the buck 5.35 V feeds the ESP32 and the servo in parallel. The OLED is fed from the ESP32 3.7 V side
+(owner confirm 2026-12-15). Pins in
 `Config.h`. Libraries: WebSockets 2.7.2, U8g2, ESP32 core **4.0.0** (the CI pin and the core
 the classic-BT bring-up was written against; `BluetoothComm::begin()` version-guards the SPP
 setup, so the sketch still builds on 3.3.x).

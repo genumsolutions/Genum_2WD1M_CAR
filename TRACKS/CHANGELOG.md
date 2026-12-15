@@ -4,6 +4,33 @@
 
 Per-release firmware notes, newest first.
 
+## 3.0.24 (2026-12-15) - one-control lock + fast webpage timers
+
+- **Owner lag report:** controls felt laggy and not pronto, and app control
+  plus car-webpage control worked in parallel and fought each other.
+- **Page:** throttle and steering held-buttons now resend on separate
+  50 ms timers. Before, one shared 300 ms timer meant the second pad
+  killed the first pad's resends.
+- **One-control lock (`ModeManager`):** the first source that drives
+  (Bluetooth app/remote or Wi-Fi page/app) owns the car. The other source's
+  drive, SERVO, SPD and `#` speed commands are ignored until the owner
+  sends stop (S / SPD0) or is silent past the 2 s failsafe, which releases
+  the lock. Stop always works from either source. Setup and connection
+  commands are unchanged. Motor ramp (250 ms), servo slew limit under load,
+  and the 1.5 s STATE broadcast are unchanged (owner chose safe).
+- **Power facts (owner confirmed 2026-12-15):** 2 x 3.7 V batteries total in
+  one 2S holder. The one pack feeds the L298N and also the LM2596 buck
+  set to 5.35 V for ESP32 + servo in parallel. OLED is fed from the ESP32
+  3.7 V side. Rail test 306-5 step 5 (drive + steering together) stays open;
+  do not disable brownout detection.
+- **Flash 2026-12-15:** COM5, MAC `08:f9:e0:e3:75:58` confirmed, app-only at
+  0x10000, `Hash of data verified`, exit 0. Boot read: `boot=122 crash=42
+  reason=BROWNOUT` (old RTC record of the open power fault, not a new
+  crash from this flash), mode 2WD1M restored, own AP up, Wi-Fi joined
+  saved router, Bluetooth advertising. Bench lock test still owed by owner.
+- Evidence: webpage JS PASS, firmware contract 0 gate failures (both cars).
+  Fleet twin: 4WD4M 3.0.25 carries the same page timers and lock.
+
 ## 3.0.23 (2026-12-14) - reset reply sent on both links before it is cleared
 
 - Same car-side fault as 4WD 3.0.23, first half only. The 2WD already has

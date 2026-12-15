@@ -431,7 +431,14 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
     function sendCmd(cmd){
       if(ws && ws.readyState===WebSocket.OPEN) ws.send(cmd);
     }
-    var holdInterval = null;
+    var throttleTimer = null;
+    var steerTimer = null;
+    // 2026-12-15 owner lag report: one shared 300 ms hold timer meant the
+    // second pad killed the first pad's resends, and 300 ms felt laggy.
+    // Throttle and steering now resend on separate 50 ms timers (the app's
+    // DRIVE_CMD_MIN_INTERVAL_MS cadence is 30 ms; 50 ms keeps the car failsafe
+    // fed without flooding the single-threaded loop). Releasing a pad still
+    // sends only its own stop: SERVO90 for steering, S for throttle.
     // 2WD1M (owner bench report 2026-12-13: *"the right side steering is moving
     // the motors instead of turning the steering"*). The right pad used to send
     // the single letters L/R, which ModeManager drives as a SKID (motor left /
@@ -454,12 +461,21 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
       el.classList.add('pressed');
       var cmd = dirCmd(dir);
       sendCmd(cmd);
-      if (holdInterval) clearInterval(holdInterval);
-      holdInterval = setInterval(function(){ sendCmd(cmd); }, 300);
+      if (dir === 'left' || dir === 'right') {
+        if (steerTimer) clearInterval(steerTimer);
+        steerTimer = setInterval(function(){ sendCmd(cmd); }, 50);
+      } else {
+        if (throttleTimer) clearInterval(throttleTimer);
+        throttleTimer = setInterval(function(){ sendCmd(cmd); }, 50);
+      }
     }
     function releaseDir(dir, el){
       el.classList.remove('pressed');
-      if (holdInterval) { clearInterval(holdInterval); holdInterval = null; }
+      if (dir === 'left' || dir === 'right') {
+        if (steerTimer) { clearInterval(steerTimer); steerTimer = null; }
+      } else {
+        if (throttleTimer) { clearInterval(throttleTimer); throttleTimer = null; }
+      }
       sendCmd((dir === 'left' || dir === 'right') ? 'SERVO90' : 'S');
     }
     function attachHold(id, dir){
@@ -761,4 +777,4 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
 </html>
 )rawliteral";
 
-#endif // WEBPAGE_H
+#endif // WEBPAGE_H

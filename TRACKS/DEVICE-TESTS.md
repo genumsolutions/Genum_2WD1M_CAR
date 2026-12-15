@@ -21,7 +21,7 @@ hash mismatch, gate failure, push failure), do these things in order:
 7. Never hide a failure. Never say a test passed unless you saw it pass.
 8. If the same step fails twice, stop and ask the owner. Do not loop.
 
-## 2026-12-15 3.0.25 fixes written — NOT FLASHED, bench test pending
+## 2026-12-15 3.0.25 fixes — FLASHED, bench test pending
 
 > Owner report on 3.0.24: car page forward stops when steering is pressed and
 > vice versa; app D-pads are not locked while the page drives; app steering
@@ -51,9 +51,14 @@ hash mismatch, gate failure, push failure), do these things in order:
 - **Build facts (core 4.0.0, huge_app):** build exit 0; sketch 1,917,498 B
   (60%); bin 1,917,648 B sha256 `886110572be8d7feda34fd9730f6996cfdda2310ba3355319ff53b1090b05839`;
   contract 0 failures; webpage JS PASS; syntax 20/20.
-- **Flash blocked:** COM3 was present earlier, but `GetPortNames()` returned
-  no COM port at the end of this session, so app-only flash was NOT done.
-  Do not mark the rows below as tested.
+- **Flashed 2026-12-15 (COM5):** first attempt found no COM port; the car
+  then appeared on COM5. MAC `08:f9:e0:e3:75:58` confirmed, app-only at
+  0x10000, 114.1 s, `Hash of data verified`, exit 0. Boot read: `boot=150
+  crash=54` (unchanged); displayed BROWNOUT #54 is the old RTC record.
+  Mode 2WD1M restored, speed 230, own AP and Bluetooth up. Logs:
+  `organize/logs/2wd-flash-3025-2026-12-15.log`,
+  `organize/logs/2wd-boot-3025-2026-12-15.log`. The rows below still need
+  owner bench testing; do not mark them passed until seen.
 - [ ] **3.0.25-1 — page forward + steering together.** Hold FWD and press
       LFT/RGT: forward keeps running while steering moves. Release steering:
       servo centres, motor keeps running. Release throttle: motor stops only.

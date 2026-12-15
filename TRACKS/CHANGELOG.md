@@ -44,7 +44,7 @@ Per-release firmware notes, newest first.
 - **Unchanged on purpose:** connection method, motor ramp, servo slew
   (60% duty, 2 deg / 10 ms) and brownout detection. 306-5 rail test stays
   open; the app restart needs tethered crash-log confirmation.
-- **Verification (source/build only, no car flash yet):** firmware contract
+- **Verification:** firmware contract
   0 gate failures; webpage JS PASS; syntax gate 20/20 TUs (core 4.0.0);
   local build core 4.0.0 / `esp32:esp32:esp32:PartitionScheme=huge_app`
   exit 0, sketch 1,917,498 B (60%), bin 1,917,648 B, sha256
@@ -56,9 +56,16 @@ Per-release firmware notes, newest first.
   foreground and hit the 300 s tool timeout; it was resumed in the
   background with the same command and finished exit 0. Nothing was
   changed to work around the timeout.
-- **Flash NOT done:** no COM port was present at the end of the session
-  (PowerShell `GetPortNames()` returned nothing). App-only flash at
-  0x10000 and the bench rows in `DEVICE-TESTS.md` remain pending.
+- **Flashed 2026-12-15 (COM5):** MAC `08:f9:e0:e3:75:58` confirmed, app-only
+  at 0x10000, wrote 1,917,648 bytes (1,254,817 compressed) in 114.1 s,
+  `Hash of data verified`, exit 0. Boot read: `boot=150 crash=54` (crash
+  count unchanged from the pre-flash check); the displayed BROWNOUT record
+  is the old RTC record #54, not a new crash from this flash. Mode 2WD1M
+  restored, speed 230, own AP `2WD1MCar_WiFi`, saved router not in range,
+  servo D27 ready, Bluetooth advertising. Logs:
+  `organize/logs/2wd-flash-3025-2026-12-15.log`,
+  `organize/logs/2wd-boot-3025-2026-12-15.log`. The bench rows in
+  `DEVICE-TESTS.md` are still pending owner test; 306-5 stays open.
 
 ## 3.0.24 (2026-12-15) - one-control lock + fast webpage timers
 

@@ -4,6 +4,62 @@
 
 Per-release firmware notes, newest first.
 
+## 3.0.25 (2026-12-15) - 2WD1M drive state, queue and per-client lock fixes
+
+- **Owner bench report (2026-12-15, 3.0.24 car page + app):**
+  - The car's own page: with forward running, pressing steering stopped the
+    forward motion and steered; steering alone was cancelled by forward.
+  - The app: the D-pads were not locked while the page drove.
+  - The app: steering while forward/backward was running felt slow, all
+    commands lagged, and the car kept running after release.
+  - Long drive plus steer from the app made the car restart; it reconnected
+    soon after. This was recorded as a probable BROWNOUT (306-5 still open),
+    not proven for that test.
+- **Page drive state:** the page throttle sent `F`/`B`/`S`. In 2WD1M mode
+  `F`/`B` bypassed the 2WD1M speed state, so a parallel `SERVO` command saw
+  speed 0 and stopped the motor; `S` on release did not clear that state, so
+  the next `SERVO` resend could move the motor again. The page now sends
+  signed `SPD<speed>` / `SPD-<speed>` for throttle, `SPD0` on throttle
+  release (motor stop only), `SERVO90` on steering release (steer centre
+  only), and keeps the steering centre button as `SERVO90` instead of `S`.
+  Firmware also maps legacy `F`/`B` through the same signed 2WD1M handler and
+  keeps `S` as full stop (motor stop + servo centre).
+- **Web command queue:** drive/steer lines are latest-wins per client
+  (`SPD` lane and `SERVO` lane); a full stop (`S` / `SPD0`) purges queued
+  drive/steer lines and cannot be dropped. Web WS handler skips JSON acks for
+  drive/steer/# lines. `ModeManager::run()` drains up to the queue length per
+  pass instead of one line. This removes the 66 command/s backup, dropped
+  stops and stale commands that kept running after release.
+- **Per-client one-control lock:** Wi-Fi lines carry the WS client id (HTTP
+  uses a sentinel) from the queue; Bluetooth keeps `0xFF`. The lock now
+  compares transport AND client, so the car page and the app over Wi-Fi are
+  different controls and one cannot drive while the other owns the car.
+  Stop (`S` / `SPD0`) always passes and releases the lock. Trim/steer edits
+  from the non-owner are still ignored. Setup/connection commands unchanged.
+- **App sender (Pro 5.2.16/118, Remote 5.3.16/129):** 2WD1M hold-resend is
+  100 ms per lane instead of 30 ms; unchanged values send only a 500 ms
+  keepalive (car failsafe is 2000 ms); changed values within the interval
+  coalesce to the latest per lane; stop is immediate and cancels pending
+  lane timers (S cancels both).
+- **Unchanged on purpose:** connection method, motor ramp, servo slew
+  (60% duty, 2 deg / 10 ms) and brownout detection. 306-5 rail test stays
+  open; the app restart needs tethered crash-log confirmation.
+- **Verification (source/build only, no car flash yet):** firmware contract
+  0 gate failures; webpage JS PASS; syntax gate 20/20 TUs (core 4.0.0);
+  local build core 4.0.0 / `esp32:esp32:esp32:PartitionScheme=huge_app`
+  exit 0, sketch 1,917,498 B (60%), bin 1,917,648 B, sha256
+  `886110572be8d7feda34fd9730f6996cfdda2310ba3355319ff53b1090b05839`;
+  bin contains `3.0.25`. App checks: Pro tsc 0 + 508 tool tests pass, CI
+  and OTA guard/only success; Remote tsc 0 + 502 tool tests pass, OTA Only
+  success; both APK release workflows in progress at the time of writing.
+- **Build note 2026-12-15:** first local compile run was started in the
+  foreground and hit the 300 s tool timeout; it was resumed in the
+  background with the same command and finished exit 0. Nothing was
+  changed to work around the timeout.
+- **Flash NOT done:** no COM port was present at the end of the session
+  (PowerShell `GetPortNames()` returned nothing). App-only flash at
+  0x10000 and the bench rows in `DEVICE-TESTS.md` remain pending.
+
 ## 3.0.24 (2026-12-15) - one-control lock + fast webpage timers
 
 - **Owner lag report:** controls felt laggy and not pronto, and app control

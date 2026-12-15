@@ -225,10 +225,10 @@ private:
   // lock. Helpers: driveLockAllows(src) claims or confirms ownership for a
   // drive token; releaseDriveLock() clears it. Kept in ModeManager so both
   // cars share one rule; connection code is not touched.
-  bool driveLockAllows(CmdSource src);
-  void releaseDriveLock() { driveOwner_ = CmdSource::BLUETOOTH; driveLockHeld_ = false; }
-  bool driveLockHeldByOther(CmdSource src) const {
-    return driveLockHeld_ && driveOwner_ != src;
+  bool driveLockAllows(CmdSource src, uint8_t client);
+  void releaseDriveLock() { driveOwner_ = CmdSource::BLUETOOTH; driveOwnerClient_ = 0xFF; driveLockHeld_ = false; }
+  bool driveLockHeldByOther(CmdSource src, uint8_t client) const {
+    return driveLockHeld_ && (driveOwner_ != src || driveOwnerClient_ != client);
   }
 
   MotorControl* motor_;
@@ -276,6 +276,7 @@ private:
 
   // One-control lock state (see driveLockAllows declaration above).
   CmdSource driveOwner_ = CmdSource::BLUETOOTH;
+  uint8_t driveOwnerClient_ = 0xFF;
   bool driveLockHeld_ = false;
 
   SystemCmdFn systemCmdHook_;

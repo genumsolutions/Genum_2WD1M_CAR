@@ -21,6 +21,55 @@ hash mismatch, gate failure, push failure), do these things in order:
 7. Never hide a failure. Never say a test passed unless you saw it pass.
 8. If the same step fails twice, stop and ask the owner. Do not loop.
 
+## 2026-12-15 3.0.25 fixes written — NOT FLASHED, bench test pending
+
+> Owner report on 3.0.24: car page forward stops when steering is pressed and
+> vice versa; app D-pads are not locked while the page drives; app steering
+> while driving is slow, all commands lag and keep running after release;
+> long app drive+steer commands restart the car. Root causes found in code:
+> page sent F/B/S instead of signed SPD/SERVO state; app and page over Wi-Fi
+> shared one firmware source so the lock could not tell them apart; 8-slot
+> web queue drained one line/loop and dropped the newest stop behind 66/s
+> commands; servo slew limit at 60% duty (unchanged, safety).
+
+- **Fixes in 3.0.25 (owner approved 2026-12-15):**
+  - Page throttle sends `SPD<speed>` / `SPD-<speed>`; throttle release sends
+    `SPD0`; steering release and steering centre button send `SERVO90`;
+    throttle STOP sends `S`. Page keeps its 50 ms timers.
+  - Firmware maps legacy `F`/`B` to the same signed 2WD1M handler; `S` is
+    full stop (motor stop + servo centre). One drive state for both controls.
+  - Web queue: latest-wins per client for `SPD` and `SERVO`; full stop purges
+    queued drive/steer lines and is never dropped; drain up to 8 lines per
+    loop; drive/steer/# WS acks skipped.
+  - One-control lock is per transport + client (WS client id, HTTP sentinel,
+    BT 0xFF). Stop always passes; trim/steer edits by the other control are
+    ignored.
+  - App (Pro 5.2.16/118, Remote 5.3.16/129): 2WD1M 100 ms hold per lane,
+    500 ms keepalive, latest-value coalescing, stop cancels pending timers.
+  - Connection method, motor ramp, servo slew and brownout detection are
+    unchanged. 306-5 stays open.
+- **Build facts (core 4.0.0, huge_app):** build exit 0; sketch 1,917,498 B
+  (60%); bin 1,917,648 B sha256 `886110572be8d7feda34fd9730f6996cfdda2310ba3355319ff53b1090b05839`;
+  contract 0 failures; webpage JS PASS; syntax 20/20.
+- **Flash blocked:** COM3 was present earlier, but `GetPortNames()` returned
+  no COM port at the end of this session, so app-only flash was NOT done.
+  Do not mark the rows below as tested.
+- [ ] **3.0.25-1 — page forward + steering together.** Hold FWD and press
+      LFT/RGT: forward keeps running while steering moves. Release steering:
+      servo centres, motor keeps running. Release throttle: motor stops only.
+      PASS/FAIL: pending.
+- [ ] **3.0.25-2 — page steering centre button.** Hold FWD, tap steering STOP:
+      servo centres, motor keeps running. PASS/FAIL: pending.
+- [ ] **3.0.25-3 — lock between page and app.** Drive from app; press page
+      forward/steer: ignored, OLED shows other control. Stop S / SPD0 frees
+      it. Drive from page; app D-pads ignored. PASS/FAIL: pending.
+- [ ] **3.0.25-4 — app drive + steer for 10 s.** Steering moves promptly,
+      no command lag, release both: car stops at once and stays stopped.
+      PASS/FAIL: pending.
+- [ ] **3.0.25-5 — long app drive + steer restart check.** Tethered log: note
+      boot/crash count before and after; if it restarts, record reset reason
+      and crash record (BROWNOUT vs WDT). PASS/FAIL: pending.
+
 ## 2026-12-15 connected-car check — 3.0.24 confirmed, new BROWNOUT evidence (306-5 open)
 
 - Owner connected the 2WD car on COM3 (USB-SERIAL CH340) on 2026-12-15.

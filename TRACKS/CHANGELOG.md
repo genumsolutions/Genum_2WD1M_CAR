@@ -34,6 +34,9 @@ Per-release firmware notes, newest first.
   (`task=loopTask heap=109688 minHeap=11968 atMs=533916`). Crash count was
   44 at the flash and is 54 now = 10 new fault resets; rail test 306-5
   stays open. Lock bench test still owed (needs phone app + page).
+- **Tool note 2026-12-15:** `serial_tail.py COM3` got PermissionError 13
+  from a leftover logger Python process still holding the port; killed the
+  old process, restarted the file logger, log grows.
 - Evidence: webpage JS PASS, firmware contract 0 gate failures (both cars).
   Fleet twin: 4WD4M 3.0.25 carries the same page timers and lock.
 

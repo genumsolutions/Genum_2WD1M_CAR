@@ -45,6 +45,12 @@ hash mismatch, gate failure, push failure), do these things in order:
   `organize/logs/2wd-bench-lock-2026-12-15.log`.
 - 4WD flash still owed: COM3 is the 2WD board; no 4WD board connected.
 
+- Tool failure 2026-12-15: `serial_tail.py COM3` failed with
+  `PermissionError(13, Access is denied)` because the first logger's Python
+  child still held COM3 after its wrapper shell stopped. Fix: stopped the
+  two leftover Python processes, then started `serial_tail.py` again; the
+  log file grows (`boot=146`, crash record read).
+
 ## 2026-12-15 owner report — drive + steering together (306-5 step 5 detail; row stays open)
 
 - [ ] **Combined drive + steering fault (owner report 2026-12-15).**

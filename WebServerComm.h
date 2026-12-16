@@ -818,11 +818,13 @@ void advanceRejoinStep();
   bool send(const char* msg) override;
   void flush() override;
   bool connected() override;
+  uint8_t lastCommandClient() const override { return lastCommandClient_; }
 
   // Queue helpers
-  bool queuePush(const char* s);
+  bool queuePush(const char* s, uint8_t client = 0xFF);
   bool queuePopChar(char* out);
   void queueClear();
+  void queueRemoveAt(size_t logical);
 
   // Public wrapper to refresh extra info immediately
   void refreshExtraInfo();
@@ -879,6 +881,8 @@ private:
   void broadcastStatus();
 
   char cmdQueue[CMD_QUEUE_LEN][CMD_BUF_LEN];
+  uint8_t cmdClient[CMD_QUEUE_LEN];
+  uint8_t lastCommandClient_ = 0xFF;
   size_t cmdHead;
   size_t cmdTail;
   size_t cmdCount;

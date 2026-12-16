@@ -4,7 +4,40 @@
 
 Per-release firmware notes, newest first.
 
-## 3.0.25 (2026-12-15) - 2WD1M drive state, queue and per-client lock fixes
+## 3.0.26 (2026-12-16) - control fixes re-applied on the 3.0.23 working base
+
+- **Context:** owner verified 3.0.23 connections (external router, Bluetooth,
+  own hotspot) work again after the 3.0.25 connect crash; repo main was
+  reverted to the 3.0.23 code (commits `86ef1fd`, `3cddd4e`; old commits kept
+  on branch `backup-3.0.25-pre-rollback`). Owner asked to redo only the safe
+  control fixes on that base, without touching the working connections.
+- **What is in 3.0.26:** the reviewed control changes from 3.0.24/3.0.25,
+  re-applied on 3.0.23: page signed `SPD`/`SERVO` drive state with separate
+  50 ms timers; legacy `F`/`B` mapped to `SPD±speed`; web queue per-client
+  latest-wins with stop-all purge and drive/steer ack skip; per-client
+  one-control lock (page vs app over Wi-Fi; stop frees it; 2 s failsafe
+  frees it); `ModeManager::run()` drains up to the queue length per pass.
+- **What is NOT changed:** every radio/BT/AP/WS-server-setup line is identical
+  to 3.0.23 (`radioOffForBt`, `radioOnAfterBt`, `startOwnAP`, `suspendAP`,
+  BluetoothComm, link arbitration). Motor ramp, servo slew limit and brownout
+  detection are unchanged. 306-5 power rail test stays OPEN.
+- **Known latent risk:** the 3.0.25 connect crash happened in
+  `wifi_softap_start` after `wifi:timeout when WiFi un-init` on BT connect -
+  that path exists in 3.0.23 too. Watch the serial log on BT connect in this
+  build; if the line appears, the next fix is in `radioOffForBt()` with its
+  own connection bench test. See `TRACKS/ANALYSIS-2026-12-16-2WD1M.md`.
+- **Analysis doc:** `TRACKS/ANALYSIS-2026-12-16-2WD1M.md` (hardware, pins,
+  power tree, firmware flow, failure analysis, bench plan).
+- **Verification:** webpage JS gate PASS, firmware contract gate 0 failures,
+  arduino-cli compile exit 0 (core 4.0.0, huge_app): sketch 1,917,434 B (60%),
+  global vars 81,504 B (24%), bin 1,917,584 B, sha256
+  `e5fca71d09343e3c7ac4a92e7e84b4769e5479555c9b7ee2f556778fcbff78f8`,
+  contains `3.0.26`; saved `organize/builds/2wd-3026/`. Bench rows 3.0.26-1..8
+  are unchecked at commit time.
+- **Toolchain note (owner, 2026-12-16):** tools/Arduino data moved from C: to
+  D: to save C: space. Builds need `LOCALAPPDATA=D:/Tools/FreebuffHome/AppData/Local`.
+
+## 3.0.25 (2026-12-15, REVERTED 2026-12-16) - 2WD1M drive state, queue and per-client lock fixes
 
 - **Owner bench report (2026-12-15, 3.0.24 car page + app):**
   - The car's own page: with forward running, pressing steering stopped the

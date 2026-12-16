@@ -337,6 +337,29 @@ static void trimWhitespace(char* s) {
   while (len > 0 && isspace((unsigned char)s[len - 1])) s[--len] = '\0';
 }
 
+// One-control lock (owner approval 2026-12-15): first drive source owns the
+// car; the other source's DRIVE tokens are ignored (with an honest OLED
+// note, no state change, no failsafe-clock refresh) until the owner stops
+// or goes silent past FAILSAFE_TIMEOUT_MS (checkFailsafe releases). Stop
+// tokens never reach this gate: S, SPD0 and SERVO-stop go through the stop
+// paths below, which clear the lock and are accepted from either source.
+// Setup/connection/state tokens never reach this gate either.
+bool ModeManager::driveLockAllows(CmdSource src, uint8_t client) {
+  if (!driveLockHeld_) {
+    driveOwner_ = src;
+    driveOwnerClient_ = client;
+    driveLockHeld_ = true;
+    return true;
+  }
+  if (driveOwner_ == src && driveOwnerClient_ == client) return true;
+  snprintf(statusText_, STATUS_TEXT_LEN, "Cmd Ignored (other control)");
+  if (oled_) {
+    oled_->draw(statusText_, speed_, isConnectedNow(), modeToString(currentMode_),
+                extraInfo_);
+  }
+  return false;
+}
+
 void ModeManager::handleCommand(const char* cmdC, CmdSource src) {
   if (!cmdC) return;
   char cmdBuf[128];
@@ -344,6 +367,11 @@ void ModeManager::handleCommand(const char* cmdC, CmdSource src) {
   cmdBuf[sizeof(cmdBuf) - 1] = '\0';
   trimWhitespace(cmdBuf);
   if (cmdBuf[0] == '\0') return;
+  // One-control lock identity: WIRE lines carry the WS client id (or the HTTP
+  // sentinel) from the queue, so the car page and the app are different
+  // controls even though both arrive over Wi-Fi. Bluetooth has one link.
+  const uint8_t client =
+      (src == CmdSource::WIRE && comm_) ? comm_->lastCommandClient() : 0xFF;
 
   // v1.4.0 provisioning: system commands (WIFICFG) run before every other
   // path — they must work in every mode and never collide with mode tokens.
@@ -383,6 +411,14 @@ void ModeManager::handleCommand(const char* cmdC, CmdSource src) {
     sendState();
     return;
   }
+
+  // One-control lock: a non-owner source may not change trim/limit while the
+  // other source owns the car. Silent block (no claim on trim alone, no
+  // state change, no failsafe refresh). Stop/setup tokens are unaffected.
+  if (driveLockHeldByOther(src, client) &&
+      (strncasecmp(cmdBuf, "TRIM", 4) == 0 ||
+       strncasecmp(cmdBuf, "STEER", 5) == 0 ||
+       strcasecmp(cmdBuf, "TRIPRESET") == 0)) return;
 
   // R-19/R-20: TRIM / STEER / TRIPRESET accepted in live 2WD1M mode.
   if (!isCurrentModeStub() &&
@@ -435,14 +471,48 @@ void ModeManager::handleCommand(const char* cmdC, CmdSource src) {
   if (registryFor(currentMode_).usesSignedSpd && !isCurrentModeStub()) {
     // T-29: Bluetooth transport drives 2WD1M only where the registry says so;
     // WIRE (WS/HTTP) is always allowed for a LIVE drive-capable mode.
-    if ((src == CmdSource::WIRE || registryFor(currentMode_).acceptsBtDrive) &&
-        g_2wd1mHandler.handleCommand(cmdBuf, motor_, speed_, this)) {
-      lastCommandTimeMs_ = nowFn_();
-      failsafeActive_ = false;
-      readyDisplayed_ = false;
-      return;
+    if ((src == CmdSource::WIRE || registryFor(currentMode_).acceptsBtDrive)) {
+      // 2WD1M drive state is ONE state: map the legacy single-letter throttle
+      // tokens (the car page's old form) onto the same signed SPD handler so a
+      // later SERVO command never sees a stale speed of 0 and cuts the motor.
+      char mappedCmd[16];
+      const char* driveCmd = cmdBuf;
+      if (cmdBuf[1] == '\0' && (cmdBuf[0] == 'F' || cmdBuf[0] == 'B')) {
+        int mag = static_cast<int>(speed_);
+        if (mag < static_cast<int>(MIN_SPEED)) mag = static_cast<int>(MIN_SPEED);
+        if (mag > static_cast<int>(MAX_SPEED)) mag = static_cast<int>(MAX_SPEED);
+        snprintf(mappedCmd, sizeof(mappedCmd), "SPD%s%d",
+                 (cmdBuf[0] == 'B') ? "-" : "", mag);
+        driveCmd = mappedCmd;
+      }
+      const bool isSingleStop =
+          (cmdBuf[1] == '\0' && (cmdBuf[0] == 'S' || cmdBuf[0] == 's'));
+      // One-control lock (owner approval 2026-12-15): only real drive tokens
+      // (SPD/SERVO/S) are gated - an unknown token must not claim the lock.
+      // Stop tokens (S, SPD0) always pass and release the lock on success.
+      const bool isDriveToken =
+          (strncasecmp(driveCmd, "SPD", 3) == 0) ||
+          (strncasecmp(driveCmd, "SERVO", 5) == 0) ||
+          isSingleStop ||
+          (cmdBuf[1] == '\0' && (cmdBuf[0] == 'F' || cmdBuf[0] == 'B'));
+      const bool isStopToken =
+          isSingleStop ||
+          (strncasecmp(driveCmd, "SPD", 3) == 0 && atoi(driveCmd + 3) == 0);
+      if (isDriveToken && (isStopToken || driveLockAllows(src, client)) &&
+          g_2wd1mHandler.handleCommand(driveCmd, motor_, speed_, this)) {
+        lastCommandTimeMs_ = nowFn_();
+        failsafeActive_ = false;
+        readyDisplayed_ = false;
+        if (isStopToken) releaseDriveLock();
+        return;
+      }
     }
   }
+
+  // One-control lock: a non-owner speed-set is ignored (no claim, no state
+  // change). The owner source, or either source when no lock is held, works
+  // exactly as before. Stop tokens do not pass through this block.
+  if (cmdBuf[0] == '#' && driveLockHeldByOther(src, client)) return;
 
   if (cmdBuf[0] == '#') {
     // v1.4.0: '#<n>' speed set is refused in stub modes too.
@@ -492,6 +562,8 @@ void ModeManager::handleCommand(const char* cmdC, CmdSource src) {
         if (oled_) oled_->draw(statusText_, speed_, isConnectedNow(), modeToString(currentMode_), extraInfo_);
         return;
       }
+      // One-control lock: non-owner F/B/L/R ignored here; S always accepted.
+      if (c != 'S' && !driveLockAllows(src, client)) return;
       lastCommandTimeMs_ = nowFn_();
       failsafeActive_ = false;
       if (c == 'F') { if (motor_) motor_->drive(Action::FORWARD, speed_); snprintf(statusText_, STATUS_TEXT_LEN, "Forward"); }
@@ -501,6 +573,7 @@ void ModeManager::handleCommand(const char* cmdC, CmdSource src) {
       else if (c == 'S') {
         if (motor_) motor_->drive(Action::STOP, 0);
         snprintf(statusText_, STATUS_TEXT_LEN, "Stopped");
+        releaseDriveLock();  // one-control lock: any stop frees the car
         // Immediate OLED update, no throttle (W-3)
         if (oled_) oled_->draw(statusText_, speed_, isConnectedNow(), modeToString(currentMode_), extraInfo_);
         return; // exit early so stop is applied instantly
@@ -521,6 +594,9 @@ void ModeManager::handleCommand(const char* cmdC, CmdSource src) {
   }
 
   if (strncasecmp(cmdBuf, "SPD", 3) == 0) {
+    // One-control lock (plain SPD speed path, non-signed fallback): non-owner
+    // non-zero SPD is ignored; SPD0 stop always passes and frees the lock.
+    if (driveLockHeldByOther(src, client) && atoi(cmdBuf + 3) != 0) return;
     // v1.4.0: stub modes take no speed changes (SPD0 keeps its safe-stop below).
     int stubProbe = atoi(cmdBuf + 3);
     if (stubProbe != 0 && isCurrentModeStub()) {
@@ -537,6 +613,7 @@ void ModeManager::handleCommand(const char* cmdC, CmdSource src) {
       // Safe-stop from app/remote (SPD0): stop motors, KEEP the stored speed
       // (v2.0.2 semantics — do not clamp to MIN_SPEED and do not raise speed_).
       if (motor_) motor_->drive(Action::STOP, 0);
+      releaseDriveLock();  // one-control lock: SPD0 stop frees the car
       snprintf(statusText_, STATUS_TEXT_LEN, "Stopped");
       if (oled_) oled_->draw(statusText_, speed_, isConnectedNow(), modeToString(currentMode_), extraInfo_);
       return;
@@ -833,6 +910,7 @@ void ModeManager::checkFailsafe() {
     if (oled_) oled_->draw(statusText_, 0, isConnectedNow(), modeToString(currentMode_), extraInfo_);
     failsafeActive_ = true;
     failsafeStartMs_ = now;
+    releaseDriveLock();  // one-control lock: owner silent past timeout, lock free
     FW_LOG_VERBOSE("Free heap (Failsafe Stop): %d\n", static_cast<int>(ESP.getFreeHeap()));
     return;
   }
@@ -893,12 +971,17 @@ void ModeManager::run() {
   }
 
   if (comm_ != nullptr && comm_ != auxComm_ && comm_->available()) {
-    size_t n = readLineFromComm(comm_, cmdBuf, sizeof(cmdBuf), 20);
-    // v2: comm_ is the always-on web transport - queued lines are WIRE-sourced.
-    // U-88: the WS and HTTP handlers queue ONLY (no live dispatch), so this
-    // drain is the single dispatch point for every web line; handleCommand()
-    // here is what makes it run, with consistent source truth.
-    if (n > 0) handleCommand(cmdBuf, CmdSource::WIRE);
+    // Drain the pending web commands in one pass (bounded by the queue size).
+    // One line per loop let a two-pad hold stream back up and left stale drive
+    // commands ahead of a stop; coalescing in WebServerComm keeps this short.
+    for (int drained = 0; drained < CMD_QUEUE_LEN && comm_->available(); ++drained) {
+      size_t n = readLineFromComm(comm_, cmdBuf, sizeof(cmdBuf), 20);
+      // v2: comm_ is the always-on web transport - queued lines are WIRE-sourced.
+      // U-88: the WS and HTTP handlers queue ONLY (no live dispatch), so this
+      // drain is the single dispatch point for every web line; handleCommand()
+      // here is what makes it run, with consistent source truth.
+      if (n > 0) handleCommand(cmdBuf, CmdSource::WIRE);
+    }
   }
 
   // F-22: periodic STATE broadcast keeps the remote's mode/speed mirror fresh
@@ -966,6 +1049,7 @@ void ModeManager::resetHeldDriveState() {
   failsafeActive_ = false;
   readyDisplayed_ = false;
   lastCommandTimeMs_ = nowFn_();
+  releaseDriveLock();
 }
 
 void ModeManager::onLinkLost() {

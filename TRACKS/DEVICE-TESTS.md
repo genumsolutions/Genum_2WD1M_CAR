@@ -21,6 +21,48 @@ hash mismatch, gate failure, push failure), do these things in order:
 7. Never hide a failure. Never say a test passed unless you saw it pass.
 8. If the same step fails twice, stop and ask the owner. Do not loop.
 
+## 2026-12-16 3.0.26 — control fixes on 3.0.23 base, FLASHED, bench pending
+
+> Built 2026-12-16 with the same core 4.0.0 / huge_app as the verified 3.0.23
+> image. Source = 3.0.23 + re-applied reviewed control fixes (page signed
+> SPD/SERVO, 50 ms timers, latest-wins queue, per-client lock). Radio/BT code
+> unchanged. Full analysis: `TRACKS/ANALYSIS-2026-12-16-2WD1M.md`.
+
+- Build: webpage JS gate PASS; firmware contract gate 0 failures;
+  `arduino-cli` compile exit 0 (core 4.0.0, `esp32:esp32:esp32:
+  PartitionScheme=huge_app`); sketch 1,917,434 B (60%), global vars 81,504 B
+  (24%); bin 1,917,584 B, sha256
+  `e5fca71d09343e3c7ac4a92e7e84b4769e5479555c9b7ee2f556778fcbff78f8`,
+  contains `3.0.26`. Image saved in `organize/builds/2wd-3026/`.
+  Logs: `organize/logs/2wd-compile-3026.log`,
+  `2wd-webpage-check-3026.log`, `2wd-contract-check-3026.log`.
+- Rollback image 3.0.23 untouched: `organize/builds/2wd/`
+  (sha256 `d4d134a4...`, 1,847,056 B).
+- Bench plan: rows below. Flash app-only at 0x10000, MAC `08:f9:e0:e3:75:58`,
+  wheels up, full pack, USB serial log on COM3. Connections FIRST.
+
+- [ ] **3.0.26-1 Boot clean.** Mode 2WD1M, own AP up, router join, BT up,
+  servo ready; no PANIC, no BOD.
+- [ ] **3.0.26-2 Connections.** Own hotspot page opens; external router page
+  works; Bluetooth app connects; switch between them 2-3 times. Serial: no
+  `timeout when WiFi un-init` line; no freeze/restart.
+- [ ] **3.0.26-3 Page drive + steer together.** Hold FWD, press and hold LFT
+  or RHT: steering turns AND motor keeps running. Release steering: servo
+  centres, motor keeps running. Release throttle: motor stops. Same for
+  reverse.
+- [ ] **3.0.26-4 One-control lock.** Page drives; app D-pad is ignored and
+  OLED shows "Cmd Ignored (other control)". Stop the page; app then drives.
+  Reverse order also works.
+- [ ] **3.0.26-5 App drive/steer feel.** Hold app pad; release -> car stops
+  promptly. Fast repeated taps -> no lag, no stuck running.
+- [ ] **3.0.26-6 Steering-centre button.** Page steering centre pad sends
+  SERVO90 only: car does not stop moving when steering centres.
+- [ ] **3.0.26-7 Long app drive + steer (300 s) with serial.** No BROWNOUT =
+  306-5 pass. Any `BROWNOUT` line = 306-5 still open (power fix needed).
+- [ ] **3.0.26-8 Rollback ready.** If connections fail on 3.0.26, re-flash
+  `organize/builds/2wd/Genum_2WD1M_CAR_NEW.ino.bin` (3.0.23) and revert the
+  3.0.26 commit.
+
 ## 2026-12-16 live serial capture — BT connect crash (PANIC) + brownouts
 
 > Serial monitor on COM3 (passive, no reset), log

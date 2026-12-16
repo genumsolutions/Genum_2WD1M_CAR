@@ -21,7 +21,7 @@ hash mismatch, gate failure, push failure), do these things in order:
 7. Never hide a failure. Never say a test passed unless you saw it pass.
 8. If the same step fails twice, stop and ask the owner. Do not loop.
 
-## 2026-12-16 3.0.26 — control fixes on 3.0.23 base, FLASHED, bench pending
+## 2026-12-16 3.0.26 — control fixes on 3.0.23 base, BUILT, NOT FLASHED YET
 
 > Built 2026-12-16 with the same core 4.0.0 / huge_app as the verified 3.0.23
 > image. Source = 3.0.23 + re-applied reviewed control fixes (page signed
@@ -38,6 +38,10 @@ hash mismatch, gate failure, push failure), do these things in order:
   `2wd-webpage-check-3026.log`, `2wd-contract-check-3026.log`.
 - Rollback image 3.0.23 untouched: `organize/builds/2wd/`
   (sha256 `d4d134a4...`, 1,847,056 B).
+- Flash attempt 2026-12-16 ~13:35: **could not open COM3 - port is busy or
+  does not exist**; no COM port is listed at all (car unplugged / USB not
+  connected after the C: -> D: file move). Nothing was written to the car;
+  the car still runs 3.0.23. Plug the car in on USB and flash the saved bin.
 - Bench plan: rows below. Flash app-only at 0x10000, MAC `08:f9:e0:e3:75:58`,
   wheels up, full pack, USB serial log on COM3. Connections FIRST.
 

@@ -21,7 +21,7 @@ hash mismatch, gate failure, push failure), do these things in order:
 7. Never hide a failure. Never say a test passed unless you saw it pass.
 8. If the same step fails twice, stop and ask the owner. Do not loop.
 
-## 2026-12-16 3.0.26 — control fixes on 3.0.23 base, FLASHED 14:24, bench pending
+## 2026-12-16 3.0.26 — control fixes on 3.0.23 base, FLASHED 14:24, FROZE ON CONNECT, REVERTED to 3.0.23
 
 > Built 2026-12-16 with the same core 4.0.0 / huge_app as the verified 3.0.23
 > image. Source = 3.0.23 + re-applied reviewed control fixes (page signed
@@ -50,9 +50,24 @@ hash mismatch, gate failure, push failure), do these things in order:
   router joined at 192.168.1.230, BT up at 10.3 s, servo D27 ready, no
   panic/BOD in this boot. Boot record before it: crash #96 reason PANIC
   (lastphase '', heap 188084) - not from this boot, see below.
-- Passive serial monitor started 14:26 for 600 s ->
+- Passive serial monitor started 14:26 (re-started 14:30 for 30 min) ->
   `organize/logs/2wd-serial-3026-2026-12-16.log`. Owner bench test can run
   with it (it does not reset or send).
+- **RESULT 14:30 — FAIL: car froze when the owner tried to connect.** Log
+  shows only four lines: `[MDNS] stopped`, `[LINK] own AP parked - Bluetooth
+  owns the link (free=29548)`, `[LINK] Wi-Fi radio OFF - Bluetooth owns the
+  link (free=65468)`, `[HEAPW] spp-connected free=65468`. Same second as the
+  3.0.25 failure, no `timeout when WiFi un-init` line, then the log stayed
+  silent (monitor kept recording until 14:48). The radio/BT code in 3.0.26
+  was identical to 3.0.23; the freeze came with the control-layer changes
+  in the build anyway. Not diagnosed further.
+- **Rollback 2026-12-16 14:50:** owner asked to go back to the last stable
+  version. Repo code files restored to tag `v3.0.23` (diff 0; commits kept,
+  no history rewrite). Flashed `organize/builds/2wd/Genum_2WD1M_CAR_NEW.ino.bin`
+  (sha256 `d4d134a4...`, 1,847,056 B) on COM3 after MAC check. 3.0.26 image
+  stays in `organize/builds/2wd-3026/` for reference only.
+- [ ] **3.0.26-2 Connections.** FAIL 14:30 (freeze on BT connect). Other rows
+  not reached.
 - Bench plan: rows below. Flash app-only at 0x10000, MAC `08:f9:e0:e3:75:58`,
   wheels up, full pack, USB serial log on COM3. Connections FIRST.
 

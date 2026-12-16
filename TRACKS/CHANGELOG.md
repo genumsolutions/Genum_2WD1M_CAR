@@ -4,7 +4,7 @@
 
 Per-release firmware notes, newest first.
 
-## 3.0.26 (2026-12-16) - control fixes re-applied on the 3.0.23 working base
+## 3.0.26 (2026-12-16, REVERTED 2026-12-16) - control fixes re-applied on the 3.0.23 working base
 
 - **Context:** owner verified 3.0.23 connections (external router, Bluetooth,
   own hotspot) work again after the 3.0.25 connect crash; repo main was
@@ -37,7 +37,11 @@ Per-release firmware notes, newest first.
   unplugged). **Flashed 2026-12-16 14:24 on COM3** after the owner connected
   the car: MAC `08:f9:e0:e3:75:58` confirmed, app-only at 0x10000, 112.1 s,
   `Hash of data verified`, exit 0. Boot clean: mode 2WD1M, own AP, router
-  joined, BT up, servo ready. Bench rows still to run.
+  joined, BT up, servo ready. **Owner connect test 14:30 FAILED: the car
+  froze on Bluetooth connect** (log: own AP parked, Wi-Fi radio OFF,
+  `spp-connected`, then silence; no `timeout when WiFi un-init` line this
+  time). No bench rows passed. **Reverted to 3.0.23 the same day:** code
+  files restored to tag `v3.0.23`, 3.0.23 image re-flashed on COM3.
 - **Toolchain note (owner, 2026-12-16):** tools/Arduino data moved from C: to
   D: to save C: space. Builds need `LOCALAPPDATA=D:/Tools/FreebuffHome/AppData/Local`.
 

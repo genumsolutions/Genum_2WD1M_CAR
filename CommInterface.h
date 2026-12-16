@@ -25,9 +25,5 @@ public:
   virtual bool send(const char* msg) = 0;
   virtual void flush() = 0;
   virtual bool connected() = 0;
-  // Per-client identity for the last line read (Wi-Fi WS client or HTTP).
-  // Bluetooth uses 0xFF. Lets the one-control lock tell the car page apart
-  // from the app when both arrive over the WIRE transport.
-  virtual uint8_t lastCommandClient() const { return 0xFF; }
   virtual ~CommInterface() = default;
 };

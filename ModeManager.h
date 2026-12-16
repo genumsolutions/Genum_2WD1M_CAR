@@ -216,20 +216,6 @@ private:
    *  shared by the link-loss edge and the factory wipe (T3/T10). Persisted
    *  calibration (trim) is deliberately not part of it. */
   void resetHeldDriveState();
-  // One-control lock (owner approval 2026-12-15): the first source that
-  // drives owns the car. The other source's drive commands are ignored
-  // until the owner stops (S / SPD0 / SPD-0 servo-stop paths in handleCommand
-  // clear driveOwner_) or FAILSAFE_TIMEOUT_MS passes with no owner drive
-  // message, which checkFailsafe() turns into a release. Stop is ALWAYS
-  // accepted from either source. Setup/connection commands never touch the
-  // lock. Helpers: driveLockAllows(src) claims or confirms ownership for a
-  // drive token; releaseDriveLock() clears it. Kept in ModeManager so both
-  // cars share one rule; connection code is not touched.
-  bool driveLockAllows(CmdSource src, uint8_t client);
-  void releaseDriveLock() { driveOwner_ = CmdSource::BLUETOOTH; driveOwnerClient_ = 0xFF; driveLockHeld_ = false; }
-  bool driveLockHeldByOther(CmdSource src, uint8_t client) const {
-    return driveLockHeld_ && (driveOwner_ != src || driveOwnerClient_ != client);
-  }
 
   MotorControl* motor_;
   SteeringServo steeringServo_;  // R-20 real steering servo (D27)
@@ -273,11 +259,6 @@ private:
   char lastOledStatus_[STATUS_TEXT_LEN];
 
   uint32_t lastStateMs_;
-
-  // One-control lock state (see driveLockAllows declaration above).
-  CmdSource driveOwner_ = CmdSource::BLUETOOTH;
-  uint8_t driveOwnerClient_ = 0xFF;
-  bool driveLockHeld_ = false;
 
   SystemCmdFn systemCmdHook_;
 

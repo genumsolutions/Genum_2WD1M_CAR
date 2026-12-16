@@ -21,6 +21,45 @@ hash mismatch, gate failure, push failure), do these things in order:
 7. Never hide a failure. Never say a test passed unless you saw it pass.
 8. If the same step fails twice, stop and ask the owner. Do not loop.
 
+## 2026-12-16 live serial capture — BT connect crash (PANIC) + brownouts
+
+> Serial monitor on COM3 (passive, no reset), log
+> `organize/logs/2wd-serial-2026-12-16.log`. Owner connected by Bluetooth;
+> the car froze. Re-flashed 3.0.25 earlier the same day (hash verified).
+> ELF sha256 starts `cf001ff9d` and matches the flashed `.build` ELF.
+
+- 11:21:31 BT attached: own AP parked, Wi-Fi radio OFF, `spp-connected`
+  (heap 65436). Same second the Wi-Fi driver printed
+  `E (86797) wifi:timeout when WiFi un-init, type=13`.
+- 11:22:24 Core 0 PANIC `LoadProhibited` (EXCVADDR 0x2c). Backtrace
+  (addr2line, same ELF): `ieee80211_hostap_attach` <- `wifi_softap_start`
+  <- `_do_wifi_start` <- `wifi_start_process` <- `ieee80211_ioctl_process`
+  <- `ppTask`. It is the Wi-Fi driver task starting the AP on a torn-down
+  driver. Crash #85, reason PANIC, phase 'cmd'. Car rebooted at 11:22:26.
+- Then two BROWNOUT resets: 11:23:15 crash #86 (phase 'web', uptime 49 s)
+  and 11:23:53 crash #87 (phase 'oled', uptime 37 s), each with
+  `E BOD: Brownout detector was triggered`. Both links were idle/up at
+  ~25 kB free heap; the pack may be low. 306-5 stays OPEN.
+- Earlier boot record this session: crash #84 reason INTERRUPT_WDT (the
+  earlier freeze from a Wi-Fi connect).
+- Brownout loop continued with no client connected: #88 at 11:27:16 (phase
+  'cmd', 203 s uptime) and #89 at 11:28:07 (phase 'web', 50 s). Boots 193..198,
+  about 40-50 s between BOD resets while both links idle at ~25 kB free
+  heap. Owner also reports freeze/restart on Wi-Fi and Bluetooth connects.
+  Charge the pack and treat this as 306-5 power until proven otherwise.
+- Not fixed. Owner bench rows 3.0.25-1..5 stay unchecked. Next: fix the
+  BT-link Wi-Fi-off/un-init path (radioOffForBt/radioOnAfterBt) and
+  re-check 306-5 power.
+- **2026-12-16 rollback to 3.0.23:** owner chose the previous working
+  build. Flashed `organize/builds/2wd/Genum_2WD1M_CAR_NEW.ino.bin`
+  (sha256 `d4d134a4...`) on COM3, MAC confirmed, hash verified, clean boot
+  (BROWNOUT record, crash count 93 at the time). Repo main reverted the
+  3.0.24 and 3.0.25 code commits back to the 3.0.23 code (backup branch
+  `backup-3.0.25-pre-rollback` keeps the old commits). **Owner test on
+  3.0.23 (report 2026-12-16): external router works, Bluetooth works,
+  own hotspot works, everything as before -> PASS.** Motor/servo fix and
+  306-5 rail fault remain open; work continues from 3.0.23.
+
 ## 2026-12-15 3.0.25 fixes — FLASHED, bench test pending
 
 > Owner report on 3.0.24: car page forward stops when steering is pressed and

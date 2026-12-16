@@ -448,30 +448,20 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
     // re-centres the servo and does NOT stop the motor, so steering a moving car
     // never cuts the throttle.
     var steerLimit = 30;
-    var currentSpeed = 170;
     function steerCmd(sign){
       var lim = Math.max(10, Math.min(60, steerLimit));
       return 'SERVO' + (90 + sign * lim);
     }
-    function isSteerDir(dir){
-      return dir === 'left' || dir === 'right' || dir === 'steerstop';
-    }
     function dirCmd(dir){
-      if(dir === 'left')      return steerCmd(-1);
-      if(dir === 'right')     return steerCmd(1);
-      if(dir === 'steerstop') return 'SERVO90';
-      // 2WD1M throttle uses the SAME signed SPD drive state as the app.
-      // Sending F/B here used to bypass that state, so a parallel SERVO
-      // command saw speed 0 and stopped the motor.
-      if(dir === 'forward')  return 'SPD' + currentSpeed;
-      if(dir === 'backward') return 'SPD-' + currentSpeed;
-      return 'S';   // throttle pad STOP: stop motor and centre steering
+      if(dir === 'left')  return steerCmd(-1);
+      if(dir === 'right') return steerCmd(1);
+      return dir.toUpperCase().charAt(0);   // F, B, S (throttle pad)
     }
     function pressDir(dir, el){
       el.classList.add('pressed');
       var cmd = dirCmd(dir);
       sendCmd(cmd);
-      if (isSteerDir(dir)) {
+      if (dir === 'left' || dir === 'right') {
         if (steerTimer) clearInterval(steerTimer);
         steerTimer = setInterval(function(){ sendCmd(cmd); }, 50);
       } else {
@@ -481,14 +471,12 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
     }
     function releaseDir(dir, el){
       el.classList.remove('pressed');
-      if (isSteerDir(dir)) {
+      if (dir === 'left' || dir === 'right') {
         if (steerTimer) { clearInterval(steerTimer); steerTimer = null; }
       } else {
         if (throttleTimer) { clearInterval(throttleTimer); throttleTimer = null; }
       }
-      // Throttle release stops the motor only (SPD0); steering release
-      // re-centres the servo only (SERVO90). Neither cuts the other pad.
-      sendCmd(isSteerDir(dir) ? 'SERVO90' : 'SPD0');
+      sendCmd((dir === 'left' || dir === 'right') ? 'SERVO90' : 'S');
     }
     function attachHold(id, dir){
       var el = document.getElementById(id);
@@ -526,7 +514,6 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
       if(v > 255) v = 255;
       var s = document.getElementById('s');
       var speedEl = document.getElementById('speed');
-      currentSpeed = v;
       if(speedEl) speedEl.innerText = v;
       if(s && !speedDragging && (Date.now() - lastDragAt) > 1500 &&
          document.activeElement !== s) s.value = v;
@@ -538,7 +525,6 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
       let v=parseInt(document.getElementById('s').value,10);
       if(v < 100) v = 100;
       if(v > 255) v = 255;
-      currentSpeed = v;
       sendCmd("#"+v);
       syncSpeed(v);
     }
@@ -623,7 +609,7 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
       // S-15: the STEERING pad's centre is its own C zone, exactly like the
       // app's right pad. It sends the same neutral stop, so a thumb resting on
       // either pad's middle halts the car instead of doing nothing.
-      attachHold('btn-steer-stop','steerstop');
+      attachHold('btn-steer-stop','stop');
       // U-95 Phase 3 (power): a tab that was hidden schedules no reconnect
       // (onclose above); coming back reconnects IMMEDIATELY, no penalty delay —
       // the old page sat "Disconnected" for up to 3 s after every app switch.

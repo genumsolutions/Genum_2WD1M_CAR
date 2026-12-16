@@ -57,8 +57,7 @@ WebServerComm::WebServerComm()
     serverRunning(false), startedAsAP(false), apRunning_(false), apTxPowerLow_(false),
     modeManager(nullptr), pendingModeAtMs(0)
 {
-  for (size_t i = 0; i < CMD_QUEUE_LEN; ++i) { cmdQueue[i][0] = '\0'; cmdClient[i] = 0xFF; }
-  lastCommandClient_ = 0xFF;
+  for (size_t i = 0; i < CMD_QUEUE_LEN; ++i) cmdQueue[i][0] = '\0';
   pendingModeBuf[0] = '\0';
   hasStoredWifi_ = false;
   // S-02: the boot join window opens at construction and closes on the first
@@ -3045,87 +3044,16 @@ void WebServerComm::handle() {
 void WebServerComm::setModeManager(ModeManager* mm) { modeManager = mm; }
 
 // --- Queue helpers ---
-// Drive/steer commands are latest-wins: holding two pads on the app/page used
-// to fill the 8-slot queue, drop the newest line (sometimes the stop) and run
-// stale drive lines after release. Keep only the latest SPD and SERVO, and a
-// full stop purges every queued drive/steer line so it runs next.
-static bool isSpdLine(const char* s) {
-  return s && strncasecmp(s, "SPD", 3) == 0;
-}
-static bool isServoLine(const char* s) {
-  return s && strncasecmp(s, "SERVO", 5) == 0;
-}
-static bool isSingleDriveLine(const char* s) {
-  if (!s || s[1] != '\0') return false;
-  char c = s[0];
-  return c == 'F' || c == 'B' || c == 'L' || c == 'R' || c == 'S' || c == 's';
-}
-static bool isStopAllLine(const char* s) {
+bool WebServerComm::queuePush(const char* s) {
   if (!s) return false;
-  if ((s[0] == 'S' || s[0] == 's') && s[1] == '\0') return true;
-  return isSpdLine(s) && atoi(s + 3) == 0;
-}
-static bool isDriveAckNoise(const char* s) {
-  if (!s) return false;
-  return isSpdLine(s) || isServoLine(s) || isSingleDriveLine(s) || s[0] == '#';
-}
-
-void WebServerComm::queueRemoveAt(size_t logical) {
-  if (logical >= cmdCount) return;
-  for (size_t i = logical; i + 1 < cmdCount; ++i) {
-    size_t dst = (cmdHead + i) % CMD_QUEUE_LEN;
-    size_t src = (cmdHead + i + 1) % CMD_QUEUE_LEN;
-    memcpy(cmdQueue[dst], cmdQueue[src], CMD_BUF_LEN);
-    cmdClient[dst] = cmdClient[src];
-  }
-  cmdTail = (cmdTail + CMD_QUEUE_LEN - 1) % CMD_QUEUE_LEN;
-  cmdQueue[cmdTail][0] = '\0';
-  cmdClient[cmdTail] = 0xFF;
-  if (cmdCount > 0) cmdCount--;
-}
-
-bool WebServerComm::queuePush(const char* s, uint8_t client) {
-  if (!s) return false;
+  if (cmdCount >= CMD_QUEUE_LEN) return false;
   size_t n = strlen(s);
-  if (n == 0 || n >= CMD_BUF_LEN - 2) return false;
-  const bool newSpd = isSpdLine(s);
-  const bool newServo = isServoLine(s);
-  const bool newStopAll = isStopAllLine(s);
-  const bool newSingleDrive = isSingleDriveLine(s);
-  const size_t firstRemovable = (readPos > 0) ? 1 : 0;
-  for (size_t i = cmdCount; i-- > firstRemovable; ) {
-    const size_t idx = (cmdHead + i) % CMD_QUEUE_LEN;
-    const char* q = cmdQueue[idx];
-    const bool qSpd = isSpdLine(q);
-    const bool qServo = isServoLine(q);
-    const bool sameClient = (cmdClient[idx] == client);
-    bool remove = false;
-    if (newStopAll) remove = qSpd || qServo || isSingleDriveLine(q);
-    else if (newSpd) remove = sameClient && (qSpd || (isSingleDriveLine(q) && !isStopAllLine(q)));
-    else if (newServo) remove = sameClient && qServo;
-    else if (newSingleDrive) remove = sameClient && isSingleDriveLine(q);
-    if (remove) queueRemoveAt(i);
-  }
-  if (cmdCount >= CMD_QUEUE_LEN) {
-    if (newStopAll) {
-      size_t victim = cmdCount;
-      for (size_t i = firstRemovable; i < cmdCount; ++i) {
-        if (!isStopAllLine(cmdQueue[(cmdHead + i) % CMD_QUEUE_LEN])) {
-          victim = i;
-          break;
-        }
-      }
-      if (victim == cmdCount) victim = firstRemovable;
-      if (victim < cmdCount) queueRemoveAt(victim);
-    }
-    if (cmdCount >= CMD_QUEUE_LEN) return false;
-  }
+  if (n >= CMD_BUF_LEN - 2) return false;
   strncpy(cmdQueue[cmdTail], s, CMD_BUF_LEN - 2);
   cmdQueue[cmdTail][CMD_BUF_LEN - 2] = '\0';
   size_t len = strlen(cmdQueue[cmdTail]);
   cmdQueue[cmdTail][len] = '\n';
   cmdQueue[cmdTail][len + 1] = '\0';
-  cmdClient[cmdTail] = client;
   cmdTail = (cmdTail + 1) % CMD_QUEUE_LEN;
   cmdCount++;
   return true;
@@ -3141,16 +3069,14 @@ bool WebServerComm::queuePopChar(char* out) {
     readPos = 0;
     return queuePopChar(out);
   }
-  lastCommandClient_ = cmdClient[cmdHead];
   *out = cur[readPos++];
   return true;
 }
 
 void WebServerComm::queueClear() {
-  for (size_t i = 0; i < CMD_QUEUE_LEN; ++i) { cmdQueue[i][0] = '\0'; cmdClient[i] = 0xFF; }
+  for (size_t i = 0; i < CMD_QUEUE_LEN; ++i) cmdQueue[i][0] = '\0';
   cmdHead = cmdTail = cmdCount = 0;
   readPos = 0;
-  lastCommandClient_ = 0xFF;
 }
 
 size_t WebServerComm::available() { return cmdCount > 0 ? 1 : 0; }
@@ -3524,7 +3450,7 @@ if (mlen == 0) return;
     // dispatched by ModeManager::run(). So the immediate call is the wrong one
     // and queuePush alone is correct - the command still runs on the next loop
     // pass, which is imperceptible.
-    queuePush(msg, num);
+    queuePush(msg);
     // F-22/F-23: state requests get a live status broadcast on the WS channel.
     if (strncasecmp(msg, "REQ_STATE", 9) == 0) {
       broadcastStatus();
@@ -3544,15 +3470,11 @@ if (mlen == 0) return;
     // An acknowledgement confirms the REQUEST, it never replays it. Password-
     // bearing commands are confirmed by operation + SSID only. Same for the
     // HTTP route (the next block) and the WIFICFG family.
-    // Drive/steer lines are high-rate and nobody reads their ack; skipping the
-    // reply removes a second WS burst per command while both pads are held.
-    if (!isDriveAckNoise(msg)) {
-      char ack[128];
-      char safe[96];
-      redactForAck(msg, safe, sizeof(safe));
-      snprintf(ack, sizeof(ack), "{\"ok\":true,\"cmd\":\"%s\"}", safe);
-      ws.sendTXT(num, ack);
-    }
+    char ack[128];
+    char safe[96];
+    redactForAck(msg, safe, sizeof(safe));
+    snprintf(ack, sizeof(ack), "{\"ok\":true,\"cmd\":\"%s\"}", safe);
+    ws.sendTXT(num, ack);
   }
 }
 
@@ -3863,7 +3785,7 @@ void WebServerComm::handleMove(const char* cmd) {
   // stop along with every pending line). Queue only; ModeManager::run() drains
   // and dispatches it on the next loop pass, exactly like the WS path.
   if (modeManager) {
-    queuePush(cmd, 0xFE);  // HTTP has no WS client id; one shared HTTP control
+    queuePush(cmd);
   }
   // F-68: same redaction as the WS ack — this one is also broadcast to every
   // WS client, so an unredacted password would reach all of them.
@@ -3889,7 +3811,7 @@ void WebServerComm::handleSpeed() {
   // drained the queue.
   char buf[32];
   snprintf(buf, sizeof(buf), "#%d", speed);
-  queuePush(buf, 0xFE);
+  queuePush(buf);
   char out[128];
   snprintf(out, sizeof(out), "{\"ok\":true,\"speed\":%d}", speed);
   server.send(200, "application/json", out);

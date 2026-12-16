@@ -21,7 +21,7 @@ hash mismatch, gate failure, push failure), do these things in order:
 7. Never hide a failure. Never say a test passed unless you saw it pass.
 8. If the same step fails twice, stop and ask the owner. Do not loop.
 
-## 2026-12-16 3.0.26 — control fixes on 3.0.23 base, BUILT, NOT FLASHED YET
+## 2026-12-16 3.0.26 — control fixes on 3.0.23 base, FLASHED 14:24, bench pending
 
 > Built 2026-12-16 with the same core 4.0.0 / huge_app as the verified 3.0.23
 > image. Source = 3.0.23 + re-applied reviewed control fixes (page signed
@@ -38,10 +38,21 @@ hash mismatch, gate failure, push failure), do these things in order:
   `2wd-webpage-check-3026.log`, `2wd-contract-check-3026.log`.
 - Rollback image 3.0.23 untouched: `organize/builds/2wd/`
   (sha256 `d4d134a4...`, 1,847,056 B).
-- Flash attempt 2026-12-16 ~13:35: **could not open COM3 - port is busy or
-  does not exist**; no COM port is listed at all (car unplugged / USB not
-  connected after the C: -> D: file move). Nothing was written to the car;
-  the car still runs 3.0.23. Plug the car in on USB and flash the saved bin.
+- Flash attempt 2026-12-16 ~13:35 failed: COM3 gone, no COM port listed
+  (car unplugged after the C: -> D: file move). Nothing was written then.
+- **Flashed 2026-12-16 14:24 (COM3, owner connected the car):** MAC
+  `08:f9:e0:e3:75:58` confirmed, app-only at 0x10000, wrote 1,917,584 bytes
+  (1,254,819 compressed) in 112.1 s, `Hash of data verified`, exit 0. Log
+  `organize/logs/2wd-flash-3026-2026-12-16.log`.
+- **Boot after flash (clean):** `organize/logs/2wd-boot-2026-12-16.log` (3.0.23
+  boot kept as `2wd-boot-3023-2026-12-16.log`): mode 2WD1M (kept, saved
+  mode OBS_US not live), speed restored 230, own AP `2WD1MCar_WiFi` up,
+  router joined at 192.168.1.230, BT up at 10.3 s, servo D27 ready, no
+  panic/BOD in this boot. Boot record before it: crash #96 reason PANIC
+  (lastphase '', heap 188084) - not from this boot, see below.
+- Passive serial monitor started 14:26 for 600 s ->
+  `organize/logs/2wd-serial-3026-2026-12-16.log`. Owner bench test can run
+  with it (it does not reset or send).
 - Bench plan: rows below. Flash app-only at 0x10000, MAC `08:f9:e0:e3:75:58`,
   wheels up, full pack, USB serial log on COM3. Connections FIRST.
 

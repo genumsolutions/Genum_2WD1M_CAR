@@ -33,9 +33,11 @@ Per-release firmware notes, newest first.
   global vars 81,504 B (24%), bin 1,917,584 B, sha256
   `e5fca71d09343e3c7ac4a92e7e84b4769e5479555c9b7ee2f556778fcbff78f8`,
   contains `3.0.26`; saved `organize/builds/2wd-3026/`. Bench rows 3.0.26-1..8
-  are unchecked at commit time. **Not flashed:** the 2026-12-16 13:35 flash
-  attempt found COM3 gone and no COM port listed (car unplugged after the
-  C: -> D: move); the car still runs 3.0.23.
+  are unchecked at commit time. The 13:35 flash attempt found COM3 gone (car
+  unplugged). **Flashed 2026-12-16 14:24 on COM3** after the owner connected
+  the car: MAC `08:f9:e0:e3:75:58` confirmed, app-only at 0x10000, 112.1 s,
+  `Hash of data verified`, exit 0. Boot clean: mode 2WD1M, own AP, router
+  joined, BT up, servo ready. Bench rows still to run.
 - **Toolchain note (owner, 2026-12-16):** tools/Arduino data moved from C: to
   D: to save C: space. Builds need `LOCALAPPDATA=D:/Tools/FreebuffHome/AppData/Local`.
 

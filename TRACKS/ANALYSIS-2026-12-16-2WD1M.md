@@ -273,3 +273,71 @@ Old C: paths stay as junctions to the D: folders; do not delete the junctions.
   `directories.data: D:/DevCache/Arduino15`.
 - The C: `Arduino15/packages` junction gave a transient "following symlink"
   error during the move; use the D:/DevCache path directly as above.
+
+## 8. Drive + steer together on 3.0.23 (owner report 2026-12-16 evening)
+
+Owner report on the reverted 3.0.23 build:
+- App: with the rear motor running, steering moves too slow.
+- Car page: with the rear motor running, pressing steering stops the motor;
+  they never work together.
+
+### 8.1 App: steering slow while the motor runs (car-side cause, not app)
+
+- `Config.h` 3.0.8 power budget: `SERVO_SLEW_TRIGGER_DUTY_PERCENT = 60`,
+  `SERVO_SLEW_STEP_DEG = 2`, `SERVO_SLEW_STEP_MS = 10`.
+- `TwoWD1M::applyDrive()` calls `setMotorDemandPercent(mag)` first. With the
+  default speed 230 the demand is 90%, above 60%, so the limit is armed.
+- `SteeringServo::driveAngle()` (motor demand >= 60%) does not write the
+  angle at once; it only sets `target_` and calls `service()`.
+  `ModeManager::run()` calls `serviceSteering()` each pass, which walks the
+  horn 2 deg per 10 ms (max 200 deg/s; 30 deg takes >= 150 ms, plus servo
+  load and rail sag while the motor runs). With the motor stopped (demand 0)
+  `driveAngle()` writes the angle immediately, so steering looks instant.
+- Mapping mismatch: `setMotorDemandPercent()` maps speed 100..255 to
+  39..100%, but the motor duty floor is 60% (`MOTOR_MIN_DUTY_PERCENT`).
+  At SPD 100..152 the slew is not armed even though the bridge is at 60%+.
+- App side checked (`genumsolutions-app` / `genumsolutions-remote`
+  `useControlHub.ts`, `DriveControls.tsx`): throttle sends `SPD±<speed>` on
+  its own lane, steering sends `SERVO<angle>` on its own lane; releasing
+  throttle sends `SPD0` only, releasing steering sends `SERVO90` only. The
+  100 ms per-lane cadence + 500 ms keepalive (commit `5e0997f` Pro,
+  `b7c2938` Remote) is already on main. No app bug found and no app change
+  needed for this symptom; the horn speed is set by the car firmware.
+- Resolve (car side, needs owner OK): raise the slew rate (e.g. 2 -> 6 deg
+  per 10 ms), or arm the limit only during the 250 ms motor ramp and not in
+  steady drive, and map the trigger to the real duty (`mapSpeedToDuty`).
+  The slew exists to stop a brownout when servo + motor ramp coincide (306-5
+  step 5 is still open), so bench with wheels up, charged pack and serial
+  log first; watch for `BROWNOUT`.
+
+### 8.2 Car page: steering stops the running motor (car-side page script)
+
+- `WebPage.h` (3.0.23) throttle buttons send the letters `F` / `B` / `S`.
+  In 2WD1M mode the letter branch drives the motor with `ModeManager::speed_`
+  and never sets `TwoWD1M::speed_`, which stays 0.
+- Steering buttons send `SERVO60` / `SERVO120`. `TwoWD1M::handleCommand()`
+  handles SERVO and calls `applyDrive()`, which reads its own `speed_` (0)
+  and calls `motor->drive(Action::STOP, 0)`. So the steering press stops the
+  motor; every 300 ms resend stops it again, and re-pressing FWD only runs
+  until the next steering resend. They cannot move together.
+- Page `holdInterval` is one global timer for all buttons: pressing steering
+  cancels the FWD resend (and vice versa). Releasing throttle sends `S`,
+  which in 2WD1M stops AND centres the servo. The steering STOP button is
+  `attachHold('btn-steer-stop','stop')` -> `S` (full stop) instead of
+  `SERVO90`.
+- Resolve (car side, `WebPage.h` JS only, no radio/BT/WS code):
+  1. Throttle sends signed `SPD<speed>` / `SPD-<speed>` using the current
+     slider speed; throttle release and throttle STOP send `SPD0`.
+  2. Steering keeps `SERVO<90 +/- limit>`; steering release and steering
+     STOP send `SERVO90`.
+  3. Two separate resend timers (throttle lane, steering lane) so both pads
+     can be held together.
+  This is the page part of the 3.0.25 change; it lives in firmware, so it
+  goes in only after owner OK. Add a legacy guard in the car too (map F/B
+  through the signed handler) so an old cached page cannot mix the paths.
+
+### 8.3 Order
+
+1. App: no change needed; explain 8.1 (car firmware).
+2. Page: apply 8.2 in `WebPage.h` on the 3.0.23 base (test BT connect first).
+3. Servo feel: apply 8.1 with the 306-5 brownout check.

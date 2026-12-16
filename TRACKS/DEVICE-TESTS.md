@@ -64,8 +64,17 @@ hash mismatch, gate failure, push failure), do these things in order:
 - **Rollback 2026-12-16 14:50:** owner asked to go back to the last stable
   version. Repo code files restored to tag `v3.0.23` (diff 0; commits kept,
   no history rewrite). Flashed `organize/builds/2wd/Genum_2WD1M_CAR_NEW.ino.bin`
-  (sha256 `d4d134a4...`, 1,847,056 B) on COM3 after MAC check. 3.0.26 image
-  stays in `organize/builds/2wd-3026/` for reference only.
+  (sha256 `d4d134a4...`, 1,847,056 B) on COM3 after MAC check: 1,847,056 B
+  written, `Hash of data verified`, exit 0. Log
+  `organize/logs/2wd-flash-3023-r2-2026-12-16.log`. 3.0.26 image stays in
+  `organize/builds/2wd-3026/` for reference only.
+- **Boot after rollback (clean):** `organize/logs/2wd-boot-2026-12-16.log`
+  (3.0.26 boot kept as `2wd-boot-3026-2026-12-16.log`): mode 2WD1M, speed
+  restored 230, own AP `2WD1MCar_WiFi` up, router joined at 192.168.1.230,
+  BT up at 10.3 s, servo ready, heap both-links 20,664. Prior record: crash
+  #97 reason PANIC lastphase '' heap 188084 (this is the freeze from the
+  3.0.26 connect test), so the freeze is a confirmed PANIC. No panic or BOD
+  in this boot.
 - [ ] **3.0.26-2 Connections.** FAIL 14:30 (freeze on BT connect). Other rows
   not reached.
 - Bench plan: rows below. Flash app-only at 0x10000, MAC `08:f9:e0:e3:75:58`,

@@ -59,4 +59,5 @@ private:
   bool attached_ = false;
   bool txSinceAttach_ = false;
   unsigned long lastProgressMs_ = 0;
+  unsigned long clientDroppedMs_ = 0;
 };

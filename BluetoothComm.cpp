@@ -926,6 +926,10 @@ bool BluetoothComm::connected() {
 
     // The next attachment starts a fresh measurement.
 
+n  // L2: latch connected() false for 3s after drop so app sees immediate disconnect
+  if (clientDroppedMs_ != 0 && millis() - clientDroppedMs_ < 3000) {
+    return false;
+  }
 
     attached_ = false;
 
@@ -973,6 +977,7 @@ void BluetoothComm::markClientDropped() {
 
 
   attached_ = false;
+  clientDroppedMs_ = millis;
 
 
   txSinceAttach_ = false;

@@ -725,13 +725,15 @@ void ModeManager::sendStateOn(CommInterface& comm) {
     // keep its steering buttons inside the stored limit (10..60, default 30).
     // Without it both clients guessed, and a guess of 90 commanded a steering
     // angle this car never accepts.
-    snprintf(buf, sizeof(buf), "STATE;MODE=%s;SPD=%d;STEER=%d;TRIM=%d;STATUS=%s%s%s;REPLY=%s\n",
-             getModeToken(), static_cast<int>(speed_), g_steerLimit, getTrim(), word,
+    snprintf(buf, sizeof(buf), "STATE;MODE=%s;SPD=%d;STEER=%d;TRIM=%d;MAXSPD=%d;RAMP=%d;STATUS=%s%s%s;REPLY=%s\n",
+             getModeToken(), static_cast<int>(speed_), g_steerLimit, getTrim(), maxSpeedCap_,
+             (motor_ && motor_->isRampEnabled()) ? 1 : 0, word,
              registryFor(currentMode_).isStub() ? ";CAP=STUB" : "", wifiKeys, pendingReply_);
     // Cleared in sendState() after BOTH transports wrote (2026-12-14 fix).
   } else {
-    snprintf(buf, sizeof(buf), "STATE;MODE=%s;SPD=%d;STEER=%d;TRIM=%d;STATUS=%s%s%s\n",
-             getModeToken(), static_cast<int>(speed_), g_steerLimit, getTrim(), word,
+    snprintf(buf, sizeof(buf), "STATE;MODE=%s;SPD=%d;STEER=%d;TRIM=%d;MAXSPD=%d;RAMP=%d;STATUS=%s%s%s\n",
+             getModeToken(), static_cast<int>(speed_), g_steerLimit, getTrim(), maxSpeedCap_,
+             (motor_ && motor_->isRampEnabled()) ? 1 : 0, word,
              registryFor(currentMode_).isStub() ? ";CAP=STUB" : "", wifiKeys);
   }
   comm.write(buf, strlen(buf));
@@ -829,6 +831,7 @@ void ModeManager::checkFailsafe() {
   if (!failsafeActive_ && !registryFor(currentMode_).runsAutonomous &&
       (now - lastCommandTimeMs_ > FAILSAFE_TIMEOUT_MS)) {
     if (motor_) motor_->drive(Action::STOP, 0);
+    if (currentMode_ == Mode::M2WD1M) steeringServo_.center();
     snprintf(statusText_, STATUS_TEXT_LEN, "Failsafe Stop");
     if (oled_) oled_->draw(statusText_, 0, isConnectedNow(), modeToString(currentMode_), extraInfo_);
     failsafeActive_ = true;
@@ -1003,6 +1006,8 @@ void ModeManager::factoryResetState() {
   g_2wd1mHandler.setTrim(0);
   g_steerLimit = STEER_LIMIT_DEFAULT;
   g_2wd1mHandler.setSteerLimit(g_steerLimit);
+  maxSpeedCap_ = 255;
+  if (motor_) motor_->setRampEnabled(true);
   // The mode too: with no stored mode, applyBootState() keeps the compile-time
   // default, so a wipe must land there rather than on whatever was live.
   currentMode_ = Mode::M2WD1M;
@@ -1102,6 +1107,18 @@ void ModeManager::applyBootState() {
     int lim = 0;
     if (loadSteerLimit(lim)) { g_steerLimit = lim; g_2wd1mHandler.setSteerLimit(g_steerLimit); }
     else { g_2wd1mHandler.setSteerLimit(g_steerLimit); }
+  }
+  {
+    int cap = 0;
+    bool loaded = loadMaxSpeedCap(cap);
+    if (loaded) { maxSpeedCap_ = cap; }
+    Serial.printf("[BOOT] maxSpeedCap=%d (loaded=%d)\n", maxSpeedCap_, loaded ? 1 : 0);
+  }
+  {
+    bool r = true;
+    bool loaded = loadRampEnabled(r);
+    if (loaded) { if (motor_) motor_->setRampEnabled(r); }
+    Serial.printf("[BOOT] ramp=%d (loaded=%d)\n", (motor_ && motor_->isRampEnabled()) ? 1 : 0, loaded ? 1 : 0);
   }
 
   // T-18 parity: push registry truth to the OLED (token + capability flags),

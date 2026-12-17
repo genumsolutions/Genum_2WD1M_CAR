@@ -153,6 +153,9 @@ void L298NControl::drive(Action action, uint16_t speed) {
 
   const uint32_t duty = mapSpeedToDuty(speed);
 
+  // Manual (ramp off): repeated identical command is a no-op.
+  if (!rampEnabled_ && !pending_ && action == applied_ && duty == lastDuty_) return;
+
   // U-133 (owner 2026-11-24: "motors too slow"): a REPEATED identical command
   // must not restart the ramp. The app and the page both hold-resend the drive
   // line every ~30 ms, and `update()` below re-targets from `lastDuty_` with a
@@ -166,10 +169,18 @@ void L298NControl::drive(Action action, uint16_t speed) {
   // Already turning that way: retarget the ramp from where the duty is now, so
   // a speed change climbs or eases instead of stepping the rail.
   if (!pending_ && action == applied_) {
-    rampFromDuty_ = lastDuty_;
-    targetDuty_ = duty;
-    rampStartMs_ = millis();
-    ramping_ = true;
+    if (rampEnabled_) {
+      rampFromDuty_ = lastDuty_;
+      targetDuty_ = duty;
+      rampStartMs_ = millis();
+      ramping_ = true;
+    } else {
+      writeDuty(duty);
+      lastDuty_ = duty;
+      targetDuty_ = duty;
+      rampFromDuty_ = duty;
+      ramping_ = false;
+    }
     return;
   }
 
@@ -187,10 +198,18 @@ void L298NControl::drive(Action action, uint16_t speed) {
     // From a standstill there is nothing to wait for: set the pins and ramp.
     applyDirection(action);
     applied_ = action;
-    rampFromDuty_ = 0;
-    targetDuty_ = duty;
-    rampStartMs_ = millis();
-    ramping_ = true;
+    if (rampEnabled_) {
+      rampFromDuty_ = 0;
+      targetDuty_ = duty;
+      rampStartMs_ = millis();
+      ramping_ = true;
+    } else {
+      writeDuty(duty);
+      lastDuty_ = duty;
+      targetDuty_ = duty;
+      rampFromDuty_ = duty;
+      ramping_ = false;
+    }
     return;
   }
 
@@ -213,13 +232,26 @@ void L298NControl::update() {
     pending_ = false;
     applyDirection(pendingAction_);
     applied_ = pendingAction_;
-    rampFromDuty_ = 0;
-    rampStartMs_ = now;
-    ramping_ = true;
+    if (rampEnabled_) {
+      rampFromDuty_ = 0;
+      rampStartMs_ = now;
+      ramping_ = true;
+    } else {
+      writeDuty(targetDuty_);
+      lastDuty_ = targetDuty_;
+      rampFromDuty_ = targetDuty_;
+      ramping_ = false;
+    }
     return;  // duty stays 0 this pass; the climb starts from here
   }
 
   if (!ramping_) return;
+  if (!rampEnabled_) {
+    writeDuty(targetDuty_);
+    lastDuty_ = targetDuty_;
+    ramping_ = false;
+    return;
+  }
 
   const uint32_t elapsed = now - rampStartMs_;
   int32_t duty;
@@ -243,6 +275,14 @@ void L298NControl::setSpeed(uint16_t speed) {
   // U-132: mid-reversal or stopped there is nothing turning to re-target; the
   // pending/next drive() carries the new magnitude.
   if (applied_ == Action::STOP || pending_) return;
+  // Manual (ramp off): apply duty directly.
+  if (!rampEnabled_) {
+    uint32_t newDuty = mapSpeedToDuty(speed);
+    writeDuty(newDuty);
+    lastDuty_ = newDuty;
+    targetDuty_ = newDuty;
+    return;
+  }
   // U-141: smooth speed changes — only start a new ramp if the requested
   // speed differs significantly from the current applied duty (deadband ~5%)
   // to prevent jitter from tiny fluctuations in the app's speed value.

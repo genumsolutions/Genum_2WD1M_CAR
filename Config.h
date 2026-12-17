@@ -684,9 +684,9 @@ constexpr int SERVO_PULSE_MAX_US = 2500;
 // Below the trigger the servo answers immediately, so parking-speed steering
 // keeps its normal feel. Rate = 2 deg / 10 ms = 200 deg/s, half of a hobby
 // servo's free-air speed: the load is spread, not the response removed.
-constexpr uint32_t SERVO_SLEW_TRIGGER_DUTY_PERCENT = 60u;
+constexpr uint32_t SERVO_SLEW_TRIGGER_DUTY_PERCENT = 95u;
 
-constexpr int SERVO_SLEW_STEP_DEG = 2;
+constexpr int SERVO_SLEW_STEP_DEG = 4;
 
 constexpr uint32_t SERVO_SLEW_STEP_MS = 10u;
 

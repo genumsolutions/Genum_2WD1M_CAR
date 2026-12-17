@@ -10,6 +10,7 @@
 #include <Arduino.h>
 #include "Config.h"
 #include "MotorControl.h"
+#include "ParamsStore.h"
 #include "CommInterface.h"
 #include "OledDisplay.h"
 #include "SteeringServo.h"
@@ -139,6 +140,9 @@ public:
   void queueReply(const char* text);
 
   void setSpeed(int newSpeed);
+  void setRampEnabled(bool en) { if (motor_) motor_->setRampEnabled(en); if (en) saveRampEnabled(true); else saveRampEnabled(false); }
+  int getMaxSpeedCap() const { return maxSpeedCap_; }
+  void setMaxSpeedCap(int v) { if (v < 100) v = 100; if (v > 255) v = 255; maxSpeedCap_ = v; saveMaxSpeedCap(v); }
 
   // Allow setting mode from app strings
   void setModeFromString(const char* modeStr);
@@ -227,6 +231,7 @@ private:
   Mode currentMode_;
   uint32_t lastCommandTimeMs_;
   uint16_t speed_;
+  int maxSpeedCap_ = 255;
 
   // v1.0.1: two-part link context for the OLED ("method|type").
   static constexpr size_t LINK_BUF_LEN = 40;

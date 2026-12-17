@@ -12,6 +12,8 @@ static const char *KEY_MODE = "mode";
 static const char *KEY_SPD  = "spd";
 static const char *KEY_TRIM = "trim";
 static const char *KEY_STEER_LIMIT = "steerlimit";
+static const char *KEY_MAXSPD = "maxspd";
+static const char *KEY_RAMP = "ramp";
 
 bool loadBootState(uint8_t &mode, uint16_t &speed) {
   Preferences prefs;
@@ -53,6 +55,41 @@ bool saveSteerLimit(int v) {
   Preferences prefs;
   if (!prefs.begin(PREF_NS, false)) return false;
   prefs.putShort(KEY_STEER_LIMIT, (int16_t)v);
+  prefs.end();
+  return true;
+}
+bool loadMaxSpeedCap(int &out) {
+  Preferences prefs;
+  if (!prefs.begin(PREF_NS, true)) return false;
+  int v = prefs.getShort(KEY_MAXSPD, 0x7FFF);
+  prefs.end();
+  if (v == 0x7FFF) return false;
+  out = v;
+  if (out < 100) out = 100;
+  if (out > 255) out = 255;
+  return true;
+}
+bool saveMaxSpeedCap(int v) {
+  Preferences prefs;
+  if (!prefs.begin(PREF_NS, false)) return false;
+  prefs.putShort(KEY_MAXSPD, (int16_t)v);
+  prefs.end();
+  return true;
+}
+bool loadRampEnabled(bool &out) {
+  Preferences prefs;
+  if (!prefs.begin(PREF_NS, true)) return false;
+  bool v = prefs.getBool(KEY_RAMP, false);
+  bool present = prefs.isKey(KEY_RAMP);
+  prefs.end();
+  if (!present) return false;
+  out = v;
+  return true;
+}
+bool saveRampEnabled(bool v) {
+  Preferences prefs;
+  if (!prefs.begin(PREF_NS, false)) return false;
+  prefs.putBool(KEY_RAMP, v);
   prefs.end();
   return true;
 }

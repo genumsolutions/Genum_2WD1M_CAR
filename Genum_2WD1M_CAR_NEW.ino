@@ -93,6 +93,15 @@ static bool ensureBtAdvertising();
 // FACTORY;RESET: after the ack rides one STATE frame, restart so the car comes
 // back with every stored value at its default. 0 = no restart pending.
 static unsigned long factoryRestartAtMs = 0;
+// App "Restart car" button (RESTART / REBOOT): stop the drive, ack, then
+// restart WITHOUT wiping any stored setting. 0 = no restart pending.
+static unsigned long softRestartAtMs = 0;
+
+// U-129 link-ownership park flags (declared before setup() so the LINK;DROP
+// hook can clear them, 4WD4M 3.0.23 parity).
+static bool btParked = false;    // Bluetooth stopped because Wi-Fi owns the link
+static bool wifiParked = false;  // own AP parked because Bluetooth owns the link
+static unsigned long linkIdleSinceMs = 0;
 
 void setup() {
   Serial.begin(115200);
@@ -279,11 +288,58 @@ void setup() {
       // while the app shows "not connected" and no Wi-Fi details.
       webServerComm.markClientDropped();
       btComm.markClientDropped();
+
+      // 2026-12-17 (4WD4M 3.0.23 parity): the app asked for the drop, so the
+      // ownership park ends NOW - no stale parked flag may keep the other
+      // transport down after a handover.
+      btParked = false;
+      wifiParked = false;
+      webServerComm.setOtherLinkParked(false);
+      linkIdleSinceMs = 0;
       // The app closes Bluetooth and dials the WS ~350 ms later: bring the
       // hotspot + page back NOW, not after the idle hold (4WD4M 3.0.17).
+      // radioOnAfterBt() also brings the radio back when a Bluetooth session
+      // powered it down; resumeAP() covers the plain park.
+      webServerComm.radioOnAfterBt();
       webServerComm.resumeAP();
+      webServerComm.restoreServingAfterBt();
       modeManager.onLinkLost();
       modeManager.queueReply("LINK;DROPPED");
+      modeManager.sendState();
+      return true;
+    }
+    // App "Restart car" button: ack over STATE, stop the drive, reboot clean
+    // (no settings wiped). Works over every transport in every mode.
+    if (strcasecmp(cmd, "RESTART") == 0 || strcasecmp(cmd, "REBOOT") == 0) {
+      Serial.println("[CMD] RESTART");
+      modeManager.onLinkLost();
+      modeManager.queueReply("RESTART;OK");
+      modeManager.sendState();
+      softRestartAtMs = millis();
+      if (softRestartAtMs == 0) softRestartAtMs = 1;
+      return true;
+    }
+    // Ramp speed toggle: RAMP;ON / RAMP;OFF (or RAMP 1/0).
+    if (strncasecmp(cmd, "RAMP", 4) == 0) {
+      bool on = true;
+      const char* p = cmd + 4;
+      while (*p == ';' || *p == ' ' || *p == ':') p++;
+      if (*p) {
+        if (strcasecmp(p, "OFF") == 0 || strcmp(p, "0") == 0) on = false;
+        else if (strcasecmp(p, "ON") == 0 || strcmp(p, "1") == 0) on = true;
+      }
+      modeManager.setRampEnabled(on);
+      Serial.printf("[CMD] RAMP %s\n", on ? "ON" : "OFF");
+      modeManager.queueReply(on ? "RAMP;OK;1" : "RAMP;OK;0");
+      modeManager.sendState();
+      return true;
+    }
+    // Max speed cap (beginner cap): MAXSPD<n> (100..255).
+    if (strncasecmp(cmd, "MAXSPD", 6) == 0) {
+      int val = atoi(cmd + 6);
+      modeManager.setMaxSpeedCap(val);
+      Serial.printf("[CMD] MAXSPD %d\n", modeManager.getMaxSpeedCap());
+      modeManager.queueReply("MAXSPD;OK");
       modeManager.sendState();
       return true;
     }
@@ -493,9 +549,7 @@ static bool ensureBtAdvertising() {
 // all the time (screen off, Wi-Fi roaming) and each drop must not churn the
 // other radio. While anything is live the hold never starts, so a busy session
 // cannot flap.
-static bool btParked = false;    // Bluetooth stopped because Wi-Fi owns the link
-static bool wifiParked = false;  // own AP parked because Bluetooth owns the link
-static unsigned long linkIdleSinceMs = 0;
+// (btParked / wifiParked / linkIdleSinceMs are declared above setup().)
 
 static void arbitrateLinkOwnership() {
   // Only meaningful while BOTH methods are enabled. One method on is the owner's
@@ -547,6 +601,7 @@ static void arbitrateLinkOwnership() {
         webServerComm.radioOnAfterBt();
         wifiParked = false;
       }
+      webServerComm.restoreServingAfterBt();
       webServerComm.setOtherLinkParked(true);
       Serial.printf("[LINK] Wi-Fi owns the link - Bluetooth parked until disconnect "
                     "(free=%u)\n",
@@ -582,6 +637,7 @@ static void arbitrateLinkOwnership() {
     webServerComm.radioOnAfterBt();
     wifiParked = false;
   }
+  webServerComm.restoreServingAfterBt();
   if (btParked) {
     // Cleared, not raised here: the transport-enforcement chain below owns every
     // BT raise (it applies the idempotent ensureBtAdvertising() retry), and two
@@ -687,8 +743,14 @@ void loop() {
     // Hold classic BT until the boot router join's first attempt resolves:
     // starting it mid-join drops the heap under the 32 kB STA floor.
     // Hold BT for ANY join in progress, not only the boot join (4WD4M 3.0.19).
-    if (shouldStartBt && (webServerComm.bootJoinBusy() ||
-                            webServerComm.staJoinInProgress())) {
+    // Bounded: if a join stays busy longer than 8 s, start BT anyway so the
+    // car is not unreachable over Bluetooth forever (2WD1M BT timeout fix).
+    static unsigned long joinBusySinceMs_ = 0;
+    const bool joinBusy = webServerComm.bootJoinBusy() || webServerComm.staJoinInProgress();
+    if (joinBusy && joinBusySinceMs_ == 0) joinBusySinceMs_ = millis();
+    if (!joinBusy) joinBusySinceMs_ = 0;
+    const bool holdTooLong = joinBusy && (millis() - joinBusySinceMs_ > 8000);
+    if (shouldStartBt && joinBusy && !holdTooLong) {
       shouldStartBt = false;
     }
     // P4: LINK ADMISSION — the FIRST link is never gated (a car with no way in
@@ -815,6 +877,12 @@ void loop() {
     delay(50);
     ESP.restart();
   }
+  // App RESTART request: give the RESTART;OK reply time to leave, then reboot.
+  if (softRestartAtMs != 0 && (millis() - softRestartAtMs) >= 800) {
+    Serial.println("[RESTART] restarting car on app request");
+    delay(50);
+    ESP.restart();
+  }
 
   // T-7b/T-7c (2WD1M-car parity): prolonged BT disconnect → hard-restart the
   // BT stack; low battery (when a divider is wired) or critically low heap →
@@ -822,9 +890,13 @@ void loop() {
   maybeCheckSupplyAndBTWatchdog();
 
   if (ESP.getFreeHeap() < HEAP_CRITICAL_BYTES) {
+    static uint32_t lastHeapStopMs = 0;
     Serial.printf("[EMERGENCY] Low heap %d — stopping motors\n", ESP.getFreeHeap());
     motor.drive(Action::STOP, 0);
-    delay(50);
+    if (millis() - lastHeapStopMs >= 250) {
+      lastHeapStopMs = millis();
+      delay(50);
+    }
   }
 
   yield();

@@ -24,3 +24,9 @@ bool loadDriveTrim(int16_t &out);
 bool saveDriveTrim(int16_t v);
 bool loadSteerLimit(int &out);
 bool saveSteerLimit(int v);
+// Beginner speed cap (maxSpeedCap) persisted per car.
+bool loadMaxSpeedCap(int &out);
+bool saveMaxSpeedCap(int v);
+// Ramp speed toggle persisted per car.
+bool loadRampEnabled(bool &out);
+bool saveRampEnabled(bool v);

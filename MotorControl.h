@@ -15,6 +15,9 @@ class MotorControl {
 public:
   virtual bool begin() = 0;
   virtual void drive(Action action, uint16_t speed) = 0;
+  // Ramp speed toggle: when false, speed changes are applied instantly (manual).
+  virtual void setRampEnabled(bool) {}
+  virtual bool isRampEnabled() const { return true; }
   // U-132: tick the soft-start / reversal dead-time state machine. Called once
   // per ModeManager::run() pass, so a driver with no ramp behaviour (or one
   // stopped at the moment) leaves the default no-op in place.
@@ -31,6 +34,8 @@ public:
   bool begin() override;
   void drive(Action action, uint16_t speed) override;
   void update() override;
+  void setRampEnabled(bool en) override { rampEnabled_ = en; }
+  bool isRampEnabled() const override { return rampEnabled_; }
 
   // Allow speed updates from "SPDxx" commands
   void setSpeed(uint16_t speed);
@@ -65,5 +70,7 @@ private:
   // "E ledc: LEDC is not initialized" noise. Before begin() the pins are inputs
   // and the bridge is inert, so a no-op is the correct answer.
   bool begun_ = false;
+  // Ramp speed toggle (manual vs smoothed).
+  bool rampEnabled_ = true;
 };
 #endif

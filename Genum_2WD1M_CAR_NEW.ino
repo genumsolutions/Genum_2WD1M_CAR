@@ -301,6 +301,7 @@ void setup() {
       // radioOnAfterBt() also brings the radio back when a Bluetooth session
       // powered it down; resumeAP() covers the plain park.
       webServerComm.radioOnAfterBt();
+      webServerComm.radioDown_ = false;
       webServerComm.resumeAP();
       webServerComm.restoreServingAfterBt();
       modeManager.onLinkLost();
@@ -599,6 +600,7 @@ static void arbitrateLinkOwnership() {
         // The station path came back while BT owned the link (the owner joined a
         // router, or the app reached the car over one): Wi-Fi takes over.
         webServerComm.radioOnAfterBt();
+      webServerComm.radioDown_ = false;
         wifiParked = false;
       }
       webServerComm.restoreServingAfterBt();

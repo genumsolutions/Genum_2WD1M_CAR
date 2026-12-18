@@ -90,7 +90,7 @@
 
 // text, dead NVS key constants, a duplicated include); no behaviour change.
 
-#define FW_VERSION "4.0.1"  // see TRACKS/CHANGELOG.md
+#define FW_VERSION "4.0.2"  // see TRACKS/CHANGELOG.md
 
 #define FW_VENDOR  "GENUM SOLUTIONS PVT. LTD."
 
@@ -678,14 +678,15 @@ constexpr int SERVO_PULSE_MAX_US = 2500;
 
 // 3.0.8 power budget: the reported fault is a BROWNOUT the first time steering
 // and throttle overlap — servo stall/holding current peaking on the same rail as
-// the motor's 250 ms ramp. The servo is rate-limited while driving: at or above
-// this motor demand the horn walks to its target in SERVO_SLEW_STEP_DEG steps
-// no faster than one step per SERVO_SLEW_STEP_MS. Below the trigger the servo
-// answers immediately. 2026-12-18: trigger lowered 95 -> 20 so the limit is
-// active at every driving speed (MIN_SPEED 100 is ~39% demand), which makes the
-// steering smooth and continuous instead of instant/jumpy below 95%.
+// the motor's 250 ms ramp. The servo is rate-limited only at near-full motor
+// demand: at or above this trigger the horn walks to its target in
+// SERVO_SLEW_STEP_DEG steps no faster than one step per SERVO_SLEW_STEP_MS.
+// Below the trigger the servo answers immediately. 2026-12-18: trigger 20 -> 95
+// after the owner test showed 400 deg/s still felt slow (60-120 ms per swing);
+// at normal drive speeds (<= 240, <= 94 % demand) the servo now answers at once
+// and only the full-throttle end keeps the brownout guard.
 // Rate = 4 deg / 10 ms = 400 deg/s, the hobby-servo ceiling.
-constexpr uint32_t SERVO_SLEW_TRIGGER_DUTY_PERCENT = 20u;
+constexpr uint32_t SERVO_SLEW_TRIGGER_DUTY_PERCENT = 95u;
 
 constexpr int SERVO_SLEW_STEP_DEG = 4;
 

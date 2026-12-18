@@ -4,6 +4,18 @@
 
 Per-release firmware notes, newest first.
 
+## 4.0.2 (2026-12-18) - steering answers immediately below full throttle
+
+- **Owner test on 4.0.1:** serial log showed 60-120 ms per steering swing and
+  release-to-centre (the 400 deg/s slew at 20 % trigger). Owner still felt it
+  slow and it stuck sometimes; no brownout in the test.
+- **Change:** `SERVO_SLEW_TRIGGER_DUTY_PERCENT` 20 -> 95. Below 95 % motor
+  demand (all speeds up to 240, since 240 is 94 %) the servo answers at once;
+  only the top 5 % keeps the brownout rate limit. Keeps the 4.0.1 debug lines.
+- **Version:** `FW_VERSION` 4.0.1 -> 4.0.2.
+- **Checks:** firmware contract 0 failures, build exit 0.
+- **Not yet done:** flash 4.0.2 and device test.
+
 ## 4.0.1 (2026-12-18) - 2WD1M steering feel follow-up
 
 - **What changed:** `SteeringServo::service()` keeps the sub-step remainder, so

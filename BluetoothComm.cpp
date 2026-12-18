@@ -819,6 +819,21 @@ void BluetoothComm::flush() {
 bool BluetoothComm::connected() {
 
 
+  // L2: latch connected() false for 3s after a drop so the app sees the
+
+
+  // disconnect immediately even while hasClient() still reads true.
+
+
+  if (clientDroppedMs_ != 0 && millis() - clientDroppedMs_ < 3000) {
+
+
+    return false;
+
+
+  }
+
+
   // Liveness is the CURRENT attachment, never a memory of one.
 
 
@@ -926,11 +941,6 @@ bool BluetoothComm::connected() {
 
     // The next attachment starts a fresh measurement.
 
-n  // L2: latch connected() false for 3s after drop so app sees immediate disconnect
-  if (clientDroppedMs_ != 0 && millis() - clientDroppedMs_ < 3000) {
-    return false;
-  }
-
     attached_ = false;
 
 
@@ -977,7 +987,7 @@ void BluetoothComm::markClientDropped() {
 
 
   attached_ = false;
-  clientDroppedMs_ = millis;
+  clientDroppedMs_ = millis();
 
 
   txSinceAttach_ = false;

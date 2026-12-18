@@ -76,6 +76,14 @@ bool TwoWD1M::handleCommand(const char* cmdBuf, MotorControl* motor, uint16_t &s
     int val = atoi(cmdBuf + 5);
     if (val < 0) val = 0;
     if (val > 180) val = 180;
+    // 2026-12-18: log every change of requested angle (not the 60 Hz repeats)
+    // so a serial capture can measure steering and release-to-centre timing.
+    static int lastLoggedServo = -1;
+    if (val != lastLoggedServo) {
+      lastLoggedServo = val;
+      Serial.printf("[STEER] cmd=SERVO%d spd=%d ms=%lu\n", val,
+                    static_cast<int>(speed_), (unsigned long)millis());
+    }
     servo_ = val;
     tickTrip(speed_, servo_, tripAccum_, tripSeconds_, maxSteer_, lastTripMs_);
     applyDrive(motor, modeMgr);

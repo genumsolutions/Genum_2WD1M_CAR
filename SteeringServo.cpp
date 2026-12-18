@@ -109,6 +109,8 @@ void SteeringServo::driveAngle(int angle) {
     angle_ = angle;
     lastSlewMs_ = millis();
     pulse(angle_);
+    // Debug timing line (only the centre release, so the log stays readable).
+    if (angle == 90) Serial.printf("[SERVO] centre instant ms=%lu\n", (unsigned long)lastSlewMs_);
     return;
   }
   // 3.0.8 power budget: the bridge is working hard, so the horn moves in
@@ -158,6 +160,10 @@ void SteeringServo::service() {
     angle_ += (delta > 0) ? maxStep : -maxStep;
   }
   pulse(angle_);
+  // Debug timing line: when a rate-limited move lands on its target.
+  if (angle_ == target_) {
+    Serial.printf("[SERVO] arrived=%d ms=%lu\n", angle_, (unsigned long)now);
+  }
 }
 
 void SteeringServo::pulse(int angle) {

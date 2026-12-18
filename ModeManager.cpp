@@ -1042,7 +1042,7 @@ void ModeManager::factoryResetState() {
   g_steerLimit = STEER_LIMIT_DEFAULT;
   g_2wd1mHandler.setSteerLimit(g_steerLimit);
   maxSpeedCap_ = 255;
-  if (motor_) motor_->setRampEnabled(true);
+  if (motor_) motor_->setRampEnabled(false);
   // The mode too: with no stored mode, applyBootState() keeps the compile-time
   // default, so a wipe must land there rather than on whatever was live.
   currentMode_ = Mode::M2WD1M;
@@ -1151,7 +1151,7 @@ void ModeManager::applyBootState() {
     Serial.printf("[BOOT] maxSpeedCap=%d (loaded=%d)\n", maxSpeedCap_, loaded ? 1 : 0);
   }
   {
-    bool r = true;
+    bool r = false;  // 4.0.4: instant drive by default; RAMP;ON opts in
     bool loaded = loadRampEnabled(r);
     if (loaded) { if (motor_) motor_->setRampEnabled(r); }
     Serial.printf("[BOOT] ramp=%d (loaded=%d)\n", (motor_ && motor_->isRampEnabled()) ? 1 : 0, loaded ? 1 : 0);

@@ -4,6 +4,12 @@
 
 Per-release firmware notes, newest first.
 
+## 4.0.4 (2026-12-18) - instant drive by default
+
+- Soft-start ramp OFF by default (rampEnabled_ false at boot/factory reset); STOP stays instant.
+- RAMP;ON still turns the 250 ms ramp back on. Brownout detector and direction dead-time stay on.
+- FW_VERSION 4.0.3 -> 4.0.4.
+
 ## 4.0.3 (2026-12-18) - Bluetooth steering lines are never cut in half
 
 - **Owner test on 4.0.2:** steering at once in the log, but over Bluetooth the

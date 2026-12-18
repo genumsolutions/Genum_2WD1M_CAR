@@ -71,6 +71,7 @@ private:
   // and the bridge is inert, so a no-op is the correct answer.
   bool begun_ = false;
   // Ramp speed toggle (manual vs smoothed).
-  bool rampEnabled_ = true;
+  // 4.0.4: drive duty is applied at once by default. RAMP;ON turns the soft-start ramp back on.
+  bool rampEnabled_ = false;
 };
 #endif

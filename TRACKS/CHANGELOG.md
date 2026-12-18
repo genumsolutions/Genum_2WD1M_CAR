@@ -4,6 +4,24 @@
 
 Per-release firmware notes, newest first.
 
+## 4.0.3 (2026-12-18) - Bluetooth steering lines are never cut in half
+
+- **Owner test on 4.0.2:** steering at once in the log, but over Bluetooth the
+  steering still lagged and could sit at full lock. The car page (Wi-Fi) was
+  better.
+- **Cause:** `ModeManager::run()` read Bluetooth lines with a 20 ms timeout and
+  treated the timeout as end of line. When a SPP packet split `SERVO150\n`
+  across reads, the pieces became `SERVO15` and `0` (both ignored), so steering
+  commands were lost and the horn stayed at its last angle. Each partial read
+  also stalled `loop()` for 20 ms.
+- **Change:** Bluetooth input now collects bytes in `auxLineBuf_` across passes
+  until `\n` arrives, then dispatches the complete line once. No blocking read,
+  and the leftover bytes are dropped when the link drops or a half line goes
+  stale. The web queue path is unchanged.
+- **Version:** `FW_VERSION` 4.0.2 -> 4.0.3.
+- **Checks:** firmware contract 0 failures, build exit 0.
+- **Not yet done:** flash 4.0.3 and device test.
+
 ## 4.0.2 (2026-12-18) - steering answers immediately below full throttle
 
 - **Owner test on 4.0.1:** serial log showed 60-120 ms per steering swing and

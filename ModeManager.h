@@ -258,6 +258,13 @@ private:
   char extraInfo_[EXTRA_INFO_LEN];
   mutable char statusText_[STATUS_TEXT_LEN];
 
+  // 4.0.3: non-blocking line assembly for the Bluetooth byte stream. A SPP
+  // packet can split a line across reads; bytes wait here until '\n' arrives
+  // so no command is ever cut in half or held back by a read timeout.
+  static constexpr size_t AUX_LINE_LEN = 128;
+  char auxLineBuf_[AUX_LINE_LEN];
+  size_t auxLineLen_ = 0;
+
   bool failsafeActive_;
   uint32_t failsafeStartMs_;
   bool readyDisplayed_;

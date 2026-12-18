@@ -890,14 +890,37 @@ void ModeManager::run() {
   serviceSteering();
 
   // Single command path (F-20b): both channels go through handleCommand().
-  // 2026-12-18: drain every queued BT line in one pass too (bounded by the
-  // 8-line cap), so a throttle echo does not wait 20 ms behind a steering line.
+  // 4.0.3: Bluetooth lines are assembled without blocking. The old code used
+  // readLineFromComm() with a 20 ms timeout and treated the timeout as the end
+  // of a line: when a SPP packet split "SERVO150\n" into two reads, the first
+  // piece became "SERVO15" (ignored) and the rest a second ignored line, so
+  // steering commands were lost and the horn sat at its last angle. Each
+  // partial read also stalled loop() for 20 ms. Bytes now collect in
+  // auxLineBuf_ until '\n' arrives, then the complete line is dispatched once.
   if (auxComm_ != nullptr && auxComm_ != comm_) {
-    for (int drain = 0; drain < 8 && auxComm_->available(); ++drain) {
-      size_t n = readLineFromComm(auxComm_, cmdBuf, sizeof(cmdBuf), 20);
-      if (n == 0) break;
-      handleCommand(cmdBuf);
+    if (!auxComm_->connected() || (auxLineLen_ > 0 && !auxComm_->available() && (millis() - lastCommandTimeMs_) > 1500u)) {
+      // Link down or a stale half line: drop the leftover bytes so the next
+      // command starts clean instead of joining old and new fragments.
+      auxLineLen_ = 0;
     }
+    int budget = 256;  // max bytes read per pass, keeps loop() responsive
+    while (auxComm_->available() && budget-- > 0) {
+      int ch = auxComm_->read();
+      if (ch < 0) break;
+      if (ch == '\r') continue;
+      if (ch == '\n') {
+        auxLineBuf_[auxLineLen_] = '\0';
+        trimWhitespace(auxLineBuf_);
+        if (auxLineLen_ > 0) handleCommand(auxLineBuf_);
+        auxLineLen_ = 0;
+      } else if (auxLineLen_ < AUX_LINE_LEN - 1) {
+        auxLineBuf_[auxLineLen_++] = static_cast<char>(ch);
+      } else {
+        auxLineLen_ = 0;  // overlong garbage: resync at the next newline
+      }
+    }
+  } else {
+    auxLineLen_ = 0;
   }
 
   if (comm_ != nullptr && comm_ != auxComm_) {

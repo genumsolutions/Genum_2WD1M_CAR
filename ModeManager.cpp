@@ -890,9 +890,14 @@ void ModeManager::run() {
   serviceSteering();
 
   // Single command path (F-20b): both channels go through handleCommand().
-  if (auxComm_ != nullptr && auxComm_->available()) {
-    size_t n = readLineFromComm(auxComm_, cmdBuf, sizeof(cmdBuf), 20);
-    if (n > 0) handleCommand(cmdBuf);
+  // 2026-12-18: drain every queued BT line in one pass too (bounded by the
+  // 8-line cap), so a throttle echo does not wait 20 ms behind a steering line.
+  if (auxComm_ != nullptr && auxComm_ != comm_) {
+    for (int drain = 0; drain < 8 && auxComm_->available(); ++drain) {
+      size_t n = readLineFromComm(auxComm_, cmdBuf, sizeof(cmdBuf), 20);
+      if (n == 0) break;
+      handleCommand(cmdBuf);
+    }
   }
 
   if (comm_ != nullptr && comm_ != auxComm_) {

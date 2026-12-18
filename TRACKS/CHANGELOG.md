@@ -4,6 +4,18 @@
 
 Per-release firmware notes, newest first.
 
+## 4.0.1 (2026-12-18) - 2WD1M steering feel follow-up
+
+- **What changed:** `SteeringServo::service()` keeps the sub-step remainder, so
+  the slew rate is the configured 400 deg/s (4 deg / 10 ms) even when the loop
+  services every ~20 ms; a long stall still caps at 8 steps (32 deg).
+  `ModeManager::run()` now drains up to 8 queued Bluetooth lines per pass (was
+  one), so a steering update does not wait behind a throttle line.
+- **Version:** `FW_VERSION` 4.0.0 -> 4.0.1.
+- **Checks:** firmware contract 0 failures, webpage JS PASS, build exit 0,
+  image `.build/Genum_2WD1M_CAR_NEW.ino.bin` (1,851,200 B).
+- **Not yet done:** flash 4.0.1 and device test.
+
 ## 3.0.26 (2026-12-16, REVERTED 2026-12-16) - control fixes re-applied on the 3.0.23 working base
 
 - **Context:** owner verified 3.0.23 connections (external router, Bluetooth,

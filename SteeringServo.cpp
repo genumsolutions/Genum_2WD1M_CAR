@@ -142,8 +142,14 @@ void SteeringServo::service() {
   // call so a long stall never becomes one full-lock pulse.
   uint32_t steps = (uint32_t)(now - lastSlewMs_) / SERVO_SLEW_STEP_MS;
   if (steps < 1) steps = 1;
-  if (steps > 8) steps = 8;
-  lastSlewMs_ = now;
+  if (steps > 8) {
+    steps = 8;
+    lastSlewMs_ = now;  // long stall: drop the backlog, never burst past 32 deg
+  } else {
+    // Keep the sub-step remainder so the real rate is the configured 400 deg/s
+    // even when service() runs every ~20 ms instead of every 10 ms.
+    lastSlewMs_ += steps * SERVO_SLEW_STEP_MS;
+  }
   const int maxStep = SERVO_SLEW_STEP_DEG * static_cast<int>(steps);
   const int delta = target_ - angle_;
   if (abs(delta) <= maxStep) {

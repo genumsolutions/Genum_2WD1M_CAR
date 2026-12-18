@@ -895,13 +895,20 @@ void ModeManager::run() {
     if (n > 0) handleCommand(cmdBuf);
   }
 
-  if (comm_ != nullptr && comm_ != auxComm_ && comm_->available()) {
-    size_t n = readLineFromComm(comm_, cmdBuf, sizeof(cmdBuf), 20);
-    // v2: comm_ is the always-on web transport - queued lines are WIRE-sourced.
-    // U-88: the WS and HTTP handlers queue ONLY (no live dispatch), so this
-    // drain is the single dispatch point for every web line; handleCommand()
-    // here is what makes it run, with consistent source truth.
-    if (n > 0) handleCommand(cmdBuf, CmdSource::WIRE);
+  if (comm_ != nullptr && comm_ != auxComm_) {
+    // 2026-12-18: drain every queued web line in one pass (bounded by the
+    // 8-slot queue) instead of ONE line per pass. A single line per pass made
+    // 30 ms steering updates wait behind older lines, so the horn lagged and
+    // moved in steps. Stop/SPD0 still run first-in-line order, so safety holds.
+    for (int drain = 0; drain < 8 && comm_->available(); ++drain) {
+      size_t n = readLineFromComm(comm_, cmdBuf, sizeof(cmdBuf), 20);
+      // v2: comm_ is the always-on web transport - queued lines are WIRE-sourced.
+      // U-88: the WS and HTTP handlers queue ONLY (no live dispatch), so this
+      // drain is the single dispatch point for every web line; handleCommand()
+      // here is what makes it run, with consistent source truth.
+      if (n == 0) break;
+      handleCommand(cmdBuf, CmdSource::WIRE);
+    }
   }
 
   // F-22: periodic STATE broadcast keeps the remote's mode/speed mirror fresh
@@ -1169,6 +1176,10 @@ void ModeManager::setSpeed(int newSpeed) {
 // MODE_CMDS[]), then web-page/legacy aliases (F-20c).
 int ModeManager::getTrim() const {
   return g_2wd1mHandler.getTrim();
+}
+
+int ModeManager::getSteerLimit() const {
+  return g_steerLimit;
 }
 
 void ModeManager::setDriveTrim(int16_t t) {

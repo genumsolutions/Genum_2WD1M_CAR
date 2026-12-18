@@ -431,7 +431,6 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
     function sendCmd(cmd){
       if(ws && ws.readyState===WebSocket.OPEN) ws.send(cmd);
     }
-    var holdInterval = null;
     // 2WD1M (owner bench report 2026-12-13: *"the right side steering is moving
     // the motors instead of turning the steering"*). The right pad used to send
     // the single letters L/R, which ModeManager drives as a SKID (motor left /
@@ -441,26 +440,53 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
     // re-centres the servo and does NOT stop the motor, so steering a moving car
     // never cuts the throttle.
     var steerLimit = 30;
-    function steerCmd(sign){
-      var lim = Math.max(10, Math.min(60, steerLimit));
-      return 'SERVO' + (90 + sign * lim);
+    // 2026-12-18: throttle uses the SAME signed SPD lane as the app (SPD<n> /
+    // SPD-<n> / SPD0), so drive and steer share one speed state in the car and
+    // steering no longer stops the motor. The lanes are independent: pressing
+    // steering does not cancel the throttle repeat, and the steering centre
+    // button sends SERVO90 only (never 'S', which also stops the motor).
+    var held = { throttle: null, steer: null };
+    var holdTimer = null;
+    function laneOf(dir){
+      return (dir === 'left' || dir === 'right' || dir === 'steerstop') ? 'steer' : 'throttle';
     }
-    function dirCmd(dir){
-      if(dir === 'left')  return steerCmd(-1);
-      if(dir === 'right') return steerCmd(1);
-      return dir.toUpperCase().charAt(0);   // F, B, S (throttle pad)
+    function cmdFor(dir){
+      var lim = Math.max(10, Math.min(60, steerLimit));
+      if(dir === 'left')  return 'SERVO' + (90 - lim);
+      if(dir === 'right') return 'SERVO' + (90 + lim);
+      if(dir === 'steerstop') return 'SERVO90';
+      if(dir === 'forward')  return 'SPD' + currentSpeed;
+      if(dir === 'backward') return 'SPD-' + currentSpeed;
+      return 'SPD0';   // throttle STOP: stops the motor, leaves steering alone
+    }
+    function releaseCmdFor(dir){
+      return laneOf(dir) === 'steer' ? 'SERVO90' : 'SPD0';
+    }
+    function refreshHoldTimer(){
+      if (held.throttle || held.steer) {
+        if (!holdTimer) holdTimer = setInterval(function(){
+          if (held.throttle) sendCmd(held.throttle);
+          if (held.steer) sendCmd(held.steer);
+        }, 150);
+      } else if (holdTimer) {
+        clearInterval(holdTimer);
+        holdTimer = null;
+      }
     }
     function pressDir(dir, el){
       el.classList.add('pressed');
-      var cmd = dirCmd(dir);
+      var lane = laneOf(dir);
+      var cmd = cmdFor(dir);
+      held[lane] = cmd;
       sendCmd(cmd);
-      if (holdInterval) clearInterval(holdInterval);
-      holdInterval = setInterval(function(){ sendCmd(cmd); }, 300);
+      refreshHoldTimer();
     }
     function releaseDir(dir, el){
       el.classList.remove('pressed');
-      if (holdInterval) { clearInterval(holdInterval); holdInterval = null; }
-      sendCmd((dir === 'left' || dir === 'right') ? 'SERVO90' : 'S');
+      var lane = laneOf(dir);
+      held[lane] = null;
+      sendCmd(releaseCmdFor(dir));
+      refreshHoldTimer();
     }
     function attachHold(id, dir){
       var el = document.getElementById(id);
@@ -475,6 +501,7 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
       el.addEventListener('touchcancel', up, {passive:false});
     }
     var lastSlider=0;
+    var currentSpeed=170;   // slider/car speed used by the SPD throttle lane
     // T-51 slider throttle + T-61 (round-8): the DISPLAYED speed value and the
     // slider thumb are always the same number. The car's reported speed (JSON
     // `speed`) drives BOTH: the thumb snaps to the exact car truth so a change
@@ -496,6 +523,7 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
       if(v > 255) v = 255;
       v = 100 + Math.round((v - 100) / 5) * 5;
       if(v > 255) v = 255;
+      currentSpeed = v;
       var s = document.getElementById('s');
       var speedEl = document.getElementById('speed');
       if(speedEl) speedEl.innerText = v;
@@ -593,7 +621,7 @@ static const char PAGE_HTML[] PROGMEM = R"rawliteral(
       // S-15: the STEERING pad's centre is its own C zone, exactly like the
       // app's right pad. It sends the same neutral stop, so a thumb resting on
       // either pad's middle halts the car instead of doing nothing.
-      attachHold('btn-steer-stop','stop');
+      attachHold('btn-steer-stop','steerstop');
       // U-95 Phase 3 (power): a tab that was hidden schedules no reconnect
       // (onclose above); coming back reconnects IMMEDIATELY, no penalty delay —
       // the old page sat "Disconnected" for up to 3 s after every app switch.

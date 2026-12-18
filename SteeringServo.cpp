@@ -81,6 +81,7 @@ void SteeringServo::writeAngle(int angle) {
   target_ = angle;
   if (attached_ && angle == angle_) return;  // already there — do not touch the LEDC
   angle_ = angle;
+  lastSlewMs_ = millis();
   if (!attached_) return;
   pulse(angle);
 }
@@ -133,13 +134,22 @@ void SteeringServo::service() {
   }
 
   if ((uint32_t)(now - lastSlewMs_) < SERVO_SLEW_STEP_MS) return;
+  // 2026-12-18: time-based catch-up. service() used to advance ONE step per
+  // call and is called once per loop pass, so the real rate was 4 deg x loop
+  // rate (slow, stepped, and a slow return to centre). Now the number of
+  // steps is derived from elapsed time, so 4 deg / 10 ms = 400 deg/s is
+  // delivered whatever the loop pass costs. Capped at 8 steps (32 deg) per
+  // call so a long stall never becomes one full-lock pulse.
+  uint32_t steps = (uint32_t)(now - lastSlewMs_) / SERVO_SLEW_STEP_MS;
+  if (steps < 1) steps = 1;
+  if (steps > 8) steps = 8;
   lastSlewMs_ = now;
-
+  const int maxStep = SERVO_SLEW_STEP_DEG * static_cast<int>(steps);
   const int delta = target_ - angle_;
-  if (abs(delta) <= SERVO_SLEW_STEP_DEG) {
+  if (abs(delta) <= maxStep) {
     angle_ = target_;                      // last step lands exactly on target
   } else {
-    angle_ += (delta > 0) ? SERVO_SLEW_STEP_DEG : -SERVO_SLEW_STEP_DEG;
+    angle_ += (delta > 0) ? maxStep : -maxStep;
   }
   pulse(angle_);
 }

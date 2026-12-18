@@ -678,13 +678,14 @@ constexpr int SERVO_PULSE_MAX_US = 2500;
 
 // 3.0.8 power budget: the reported fault is a BROWNOUT the first time steering
 // and throttle overlap — servo stall/holding current peaking on the same rail as
-// the motor's 250 ms ramp. The servo is now rate-limited while the H-bridge is
-// working hard: at or above this motor demand the horn walks to its target in
-// SERVO_SLEW_STEP_DEG steps no faster than one step per SERVO_SLEW_STEP_MS.
-// Below the trigger the servo answers immediately, so parking-speed steering
-// keeps its normal feel. Rate = 2 deg / 10 ms = 200 deg/s, half of a hobby
-// servo's free-air speed: the load is spread, not the response removed.
-constexpr uint32_t SERVO_SLEW_TRIGGER_DUTY_PERCENT = 95u;
+// the motor's 250 ms ramp. The servo is rate-limited while driving: at or above
+// this motor demand the horn walks to its target in SERVO_SLEW_STEP_DEG steps
+// no faster than one step per SERVO_SLEW_STEP_MS. Below the trigger the servo
+// answers immediately. 2026-12-18: trigger lowered 95 -> 20 so the limit is
+// active at every driving speed (MIN_SPEED 100 is ~39% demand), which makes the
+// steering smooth and continuous instead of instant/jumpy below 95%.
+// Rate = 4 deg / 10 ms = 400 deg/s, the hobby-servo ceiling.
+constexpr uint32_t SERVO_SLEW_TRIGGER_DUTY_PERCENT = 20u;
 
 constexpr int SERVO_SLEW_STEP_DEG = 4;
 

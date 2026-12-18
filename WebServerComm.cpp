@@ -4081,7 +4081,14 @@ snprintf(buf, bufLen,
        "\"link_owner\":\"%s\","
        "\"link_cap\":%d,"
        "\"page_on\":%d,"
-       "\"event_log_count\":%lu"
+       "\"event_log_count\":%lu,"
+       // 2026-12-18: car-persisted driving settings on the WS JSON too. The
+       // Bluetooth STATE line already carried MAXSPD/RAMP/STEER; a Wi-Fi-only
+       // app only had the JSON status, so ramp/max speed appeared to fall back
+       // to defaults over Wi-Fi. Additive fields at the end.
+       "\"steer_limit\":%d,"
+       "\"max_speed_cap\":%d,"
+       "\"ramp_enabled\":%s"
      "}",
      statusWord,
      modeToken,
@@ -4152,7 +4159,11 @@ snprintf(buf, bufLen,
       (pageServerIsOn() && wifiEnabled_) ? 1 : 0,
       // P6: how many events the car's bounded log holds — the app's cue to
       // fetch (P7 reads LOG;GET windows; 0 = nothing stored, say so honestly).
-      static_cast<unsigned long>(carLogCount())
+      static_cast<unsigned long>(carLogCount()),
+      // 2026-12-18: persisted settings for Wi-Fi clients (see format above).
+      modeManager ? modeManager->getSteerLimit() : static_cast<int>(STEER_LIMIT_DEFAULT),
+      modeManager ? modeManager->getMaxSpeedCap() : 255,
+      (modeManager && modeManager->getRampEnabled()) ? "true" : "false"
   );
 }
 

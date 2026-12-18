@@ -143,6 +143,10 @@ public:
   void setRampEnabled(bool en) { if (motor_) motor_->setRampEnabled(en); if (en) saveRampEnabled(true); else saveRampEnabled(false); }
   int getMaxSpeedCap() const { return maxSpeedCap_; }
   void setMaxSpeedCap(int v) { if (v < 100) v = 100; if (v > 255) v = 255; maxSpeedCap_ = v; saveMaxSpeedCap(v); }
+  // 2026-12-18: car-truth getters for the WS JSON status (Wi-Fi clients need
+  // the same MAXSPD / RAMP / STEER facts the Bluetooth STATE line carries).
+  int getSteerLimit() const;
+  bool getRampEnabled() const { return motor_ && motor_->isRampEnabled(); }
 
   // Allow setting mode from app strings
   void setModeFromString(const char* modeStr);

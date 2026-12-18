@@ -9,6 +9,7 @@
 #include "Config.h"
 #include <string.h>
 #include <stdlib.h>
+#include <ctype.h>
 
 void TwoWD1M::reset() {
   speed_ = 0;
@@ -81,15 +82,29 @@ bool TwoWD1M::handleCommand(const char* cmdBuf, MotorControl* motor, uint16_t &s
     return true;
   }
 
-  // Explicit STOP (R-20): zero the throttle and center the servo. The app's
-  // D-pad center / stop pads send 'S'; previously this fell through every
-  // branch and the car answered "Unknown mode: S" + a NACK.
-  if (cmdBuf[1] == '\0' && (cmdBuf[0] == 'S' || cmdBuf[0] == 's')) {
-    speed_ = 0;
-    servo_ = 90;
-    tickTrip(0, 90, tripAccum_, tripSeconds_, maxSteer_, lastTripMs_);
-    applyDrive(motor, modeMgr);
-    return true;
+  // Legacy single-letter commands (web page / older clients): F, B and S.
+  // 2026-12-18: F/B used to fall through to ModeManager's letter branch and
+  // never updated speed_, so the next SERVO command saw speed_==0 and stopped
+  // the motor (web page drive + steer together stopped the car). Keep the
+  // signed speed_ in sync here so both command styles share one drive state.
+  if (cmdBuf[1] == '\0') {
+    const char c = static_cast<char>(toupper(static_cast<unsigned char>(cmdBuf[0])));
+    if (c == 'F' || c == 'B') {
+      int16_t mag = static_cast<int16_t>(speed);
+      if (mag < static_cast<int16_t>(MIN_SPEED)) mag = static_cast<int16_t>(MIN_SPEED);
+      speed_ = (c == 'F') ? mag : -mag;
+      tickTrip(speed_, servo_, tripAccum_, tripSeconds_, maxSteer_, lastTripMs_);
+      applyDrive(motor, modeMgr);
+      return true;
+    }
+    // Explicit STOP (R-20): zero the throttle and center the servo.
+    if (c == 'S') {
+      speed_ = 0;
+      servo_ = 90;
+      tickTrip(0, 90, tripAccum_, tripSeconds_, maxSteer_, lastTripMs_);
+      applyDrive(motor, modeMgr);
+      return true;
+    }
   }
 
   // R-19 (FIN-45): TRIM / TRIPRESET are handled by ModeManager::handleCommand

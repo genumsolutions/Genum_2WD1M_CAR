@@ -167,7 +167,7 @@ jobs:
             --fqbn esp32:esp32:esp32:PartitionScheme=huge_app \
             --libraries libraries \
             --build-path build-out \
-            Genum_2WD1M_CAR_NEW.ino
+            Genum_2WD1M_CAR.ino
 
       - name: Record the image identity
         # 2026-12-05: the local .build/ folder still held the pre-3.0.7 image, so
@@ -178,7 +178,7 @@ jobs:
           echo "### Firmware image" >> "$GITHUB_STEP_SUMMARY"
           echo '' >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
-          sha256sum build-out/Genum_2WD1M_CAR_NEW.ino.bin | tee -a "$GITHUB_STEP_SUMMARY"
+          sha256sum build-out/Genum_2WD1M_CAR.ino.bin | tee -a "$GITHUB_STEP_SUMMARY"
           grep -m1 'FW_VERSION' Config.h | tee -a "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
@@ -187,9 +187,9 @@ jobs:
         with:
           name: 2WD1M-firmware-${{ github.sha }}
           path: |
-            build-out/Genum_2WD1M_CAR_NEW.ino.bin
-            build-out/Genum_2WD1M_CAR_NEW.ino.merged.bin
-            build-out/Genum_2WD1M_CAR_NEW.ino.bootloader.bin
-            build-out/Genum_2WD1M_CAR_NEW.ino.partitions.bin
+            build-out/Genum_2WD1M_CAR.ino.bin
+            build-out/Genum_2WD1M_CAR.ino.merged.bin
+            build-out/Genum_2WD1M_CAR.ino.bootloader.bin
+            build-out/Genum_2WD1M_CAR.ino.partitions.bin
           if-no-files-found: error
           retention-days: 90

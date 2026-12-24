@@ -95,7 +95,7 @@ const pass = (rule, detail) => console.log(`  ok    ${rule} - ${detail}`);
 // SECOND transport added later is covered by this rule for free.
 
 const mmCode = code(raw("ModeManager.cpp"));
-const inoCode = code(raw("Genum_2WD1M_CAR_NEW.ino"));
+const inoCode = code(raw("Genum_2WD1M_CAR.ino"));
 const cfg = raw("Config.h");
 const wsc = raw("WebServerComm.cpp");
 const wsh = raw("WebServerComm.h");
@@ -744,7 +744,7 @@ if (!collectBody) {
 // NAMES them) pass for code. stripComments is the only view that is both.
 const mmHandle = stripComments(body(raw("ModeManager.cpp"), "void ModeManager::handleCommand") ?? "");
 const mmCycleBody = body(mmCode, "void ModeManager::cycleMode") ?? "";
-const inoSrc = raw("Genum_2WD1M_CAR_NEW.ino");
+const inoSrc = raw("Genum_2WD1M_CAR.ino");
 if (!mmHandle) {
   fail("mode-cycle", "could not locate ModeManager::handleCommand - check this rule still matches the code");
 } else if (!/strcmp\s*\(\s*cmdBuf\s*,\s*\"MODECYCLE\"\s*\)/.test(mmHandle)) {
@@ -1351,7 +1351,7 @@ const evReset = body(evSrc, "void crashLogResetCounters") ?? "";
 // blanks literals and would fail even a correct implementation — the same
 // view split the link-admission rule learned above.
 const logBody = body(wsc, "bool WebServerComm::handleLogCommand") ?? "";
-const inoHook = stripComments(raw("Genum_2WD1M_CAR_NEW.ino"));
+const inoHook = stripComments(raw("Genum_2WD1M_CAR.ino"));
 const statusBody2 = stripComments(body(wsc, "void WebServerComm::buildStatusJson") ?? "");
 if (!eventCap) {
   fail("event-log", "CAR_EVENT_CAP is not defined in CrashLog.h - the log grows unbounded and becomes a flash-exhaustion bug (F-89)");
@@ -1553,7 +1553,7 @@ if (!/forceApUp\s*\(/.test(setupBody) ||
 // Explicit app disconnect must be a first-class firmware command, not a 6 s
 // timeout. It releases the held BT attachment in the same tick and prevents the
 // app's manual close from being misclassified as a network failure.
-const explicitDropSketch = raw("Genum_2WD1M_CAR_NEW.ino");
+const explicitDropSketch = raw("Genum_2WD1M_CAR.ino");
 const explicitDropCpp = raw("BluetoothComm.cpp");
 if (!explicitDropSketch.includes("LINK;DROP") ||
     !explicitDropCpp.includes("markClientDropped")) {

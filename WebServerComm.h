@@ -1,7 +1,7 @@
 #pragma once
 
 // =====================================================================
-// Genum_2WD1M_CAR_NEW -- multimode 2WD1M car firmware (ESP32 + L298N + servo)
+// Genum_2WD1M_CAR -- multimode 2WD1M car firmware (ESP32 + L298N + servo)
 // File: WebServerComm.h -- WiFi web + WebSocket server transport: command
 //       queue bridge, JSON status broadcast, WIFICFG provisioning
 // Property of GENUM SOLUTIONS PVT. LTD.

@@ -30,9 +30,9 @@ echo "== erase NVS (defaults: routers, mode, speed, telemetry, crash log) =="
 echo "== write =="
 "$ESPTOOL" --chip esp32 -p "$PORT" -b 115200 write-flash -z \
   --flash-mode dio --flash-freq 80m --flash-size 4MB \
-  0x1000 "$BUILD/Genum_2WD1M_CAR_NEW.ino.bootloader.bin" \
-  0x8000 "$BUILD/Genum_2WD1M_CAR_NEW.ino.partitions.bin" \
+  0x1000 "$BUILD/Genum_2WD1M_CAR.ino.bootloader.bin" \
+  0x8000 "$BUILD/Genum_2WD1M_CAR.ino.partitions.bin" \
   0xe000 "$BUILD/boot_app0.bin" \
-  0x10000 "$BUILD/Genum_2WD1M_CAR_NEW.ino.bin"
+  0x10000 "$BUILD/Genum_2WD1M_CAR.ino.bin"
 
 echo "== done: clean slate on $PORT =="

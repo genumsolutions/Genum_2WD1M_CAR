@@ -1,6 +1,6 @@
 // =====================================================================
-// Genum_2WD1M_CAR_NEW — multimode 2WD1M car firmware (ESP32 + L298N + servo)
-// File: Genum_2WD1M_CAR_NEW.ino — entry point: boot, boot splash, watchdog,
+// Genum_2WD1M_CAR — multimode 2WD1M car firmware (ESP32 + L298N + servo)
+// File: Genum_2WD1M_CAR.ino — entry point: boot, boot splash, watchdog,
 //       drive-mode wiring + transport enforcement (always-on web + SPP)
 // Property of GENUM SOLUTIONS PVT. LTD.
 // =====================================================================

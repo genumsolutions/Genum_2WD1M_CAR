@@ -1,13 +1,13 @@
 Version 3.0.1
 
-# 2WD1M Car — Genum_2WD1M_CAR_NEW (v2 fleet reference design)
+# 2WD1M Car — Genum_2WD1M_CAR (v2 fleet reference design)
 
 > `Config.h:10` is the single source of truth for the version. Per-release notes
 > are appended at the bottom of this file; the full history is in
 > `TRACKS/CHANGELOG.md`.
 
 ## 1. Project Name
-**2WD1M Car (`Genum_2WD1M_CAR_NEW`) — 2WD1M car (Bluetooth SPP + Wi-Fi AP/STA setup-and-control + OLED + remote/app)**
+**2WD1M Car (`Genum_2WD1M_CAR`) — 2WD1M car (Bluetooth SPP + Wi-Fi AP/STA setup-and-control + OLED + remote/app)**
 
 The **newest fleet reference design (v2 architecture)**. Baseline: fresh copy of
 `Genum_WIRELESS_CAR` 1.8.4 (`d0bf8c0`, 2026-09-27) with a renamed identity — **no donor history,
@@ -75,7 +75,7 @@ setup, so the sketch still builds on 3.3.x).
 | CI | `.github/workflows/arduino-ci.yml` — compile gate + deltas report, secrets-free |
 
 ## 7. Modules
-File set (donor 1.8.4 layout, re-identified): `Genum_2WD1M_CAR_NEW.ino` (entry, boot splash,
+File set (donor 1.8.4 layout, re-identified): `Genum_2WD1M_CAR.ino` (entry, boot splash,
 watchdog) · `Config.h` (identity/pins/constants) · `ModeManager` (registry, gating, failsafe,
 STATE) · `BluetoothComm` (SPP transport) · `WebServerComm` (AP/STA + HTTP/WS + provisioning) ·
 `L298NControl`/`MotorControl`/`TwoWD1M`/`SteeringServo` (drive + steering) · `Oled_1_3`/`OledDisplay` (UI, see

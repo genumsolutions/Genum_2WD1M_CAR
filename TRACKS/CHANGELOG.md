@@ -1,4 +1,4 @@
-# CHANGELOG - Genum_2WD1M_CAR_NEW
+# CHANGELOG - Genum_2WD1M_CAR
 
 
 
@@ -49,7 +49,7 @@ Per-release firmware notes, newest first.
   one), so a steering update does not wait behind a throttle line.
 - **Version:** `FW_VERSION` 4.0.0 -> 4.0.1.
 - **Checks:** firmware contract 0 failures, webpage JS PASS, build exit 0,
-  image `.build/Genum_2WD1M_CAR_NEW.ino.bin` (1,851,200 B).
+  image `.build/Genum_2WD1M_CAR.ino.bin` (1,851,200 B).
 - **Not yet done:** flash 4.0.1 and device test.
 
 ## 3.0.26 (2026-12-16, REVERTED 2026-12-16) - control fixes re-applied on the 3.0.23 working base

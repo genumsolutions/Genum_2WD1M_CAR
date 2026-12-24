@@ -1,5 +1,5 @@
 // =====================================================================
-// Genum_2WD1M_CAR_NEW — multimode 2WD1M car firmware (ESP32 + L298N + servo)
+// Genum_2WD1M_CAR — multimode 2WD1M car firmware (ESP32 + L298N + servo)
 // File: ParamsStore.cpp — boot-state persistence (last mode + speed, T-13)
 // Property of GENUM SOLUTIONS PVT. LTD.
 // =====================================================================

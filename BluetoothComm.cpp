@@ -1,7 +1,7 @@
 // =====================================================================
 
 
-// Genum_2WD1M_CAR_NEW — multimode 2WD1M car firmware (ESP32 + L298N + servo)
+// Genum_2WD1M_CAR — multimode 2WD1M car firmware (ESP32 + L298N + servo)
 
 
 // File: BluetoothComm.cpp — Bluetooth SPP transport: begin/restart (T-7b),

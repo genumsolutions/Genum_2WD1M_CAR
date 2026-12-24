@@ -1,5 +1,5 @@
 // =====================================================================
-// Genum_2WD1M_CAR_NEW — multimode 2WD1M car firmware (ESP32 + L298N + servo)
+// Genum_2WD1M_CAR — multimode 2WD1M car firmware (ESP32 + L298N + servo)
 // File: WebServerComm.cpp — web + WebSocket server transport: command
 //       queue bridge, JSON status broadcast, WIFICFG provisioning
 // Property of GENUM SOLUTIONS PVT. LTD.
@@ -3118,7 +3118,7 @@ int WebServerComm::peek() {
 // threw it away. It is the reason the owner's report was "the new home router
 // is not there".
 //
-// `comm_` IS this object (`Genum_2WD1M_CAR_NEW.ino:190` -> `setComm(&webServerComm)`),
+// `comm_` IS this object (`Genum_2WD1M_CAR.ino:190` -> `setComm(&webServerComm)`),
 // and every text line ModeManager produces goes through here:
 //   ModeManager.cpp:535  STATE;...;REPLY=<the router/wifi answer>
 //   ModeManager.cpp:545  CAPS;...        (the availability map)

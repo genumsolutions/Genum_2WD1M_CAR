@@ -2,7 +2,7 @@
 
 // =====================================================================
 
-// Genum_2WD1M_CAR_NEW — multimode 2WD1M car firmware (ESP32 + L298N + servo)
+// Genum_2WD1M_CAR — multimode 2WD1M car firmware (ESP32 + L298N + servo)
 
 // File: Config.h — project-wide constants (boards, pins, timing, identity)
 
@@ -194,7 +194,7 @@
 
 // Uses ESP32 Arduino's portMUX (via Arduino.h) for critical sections.
 
-// The actual definition is in Genum_2WD1M_CAR_NEW.ino to avoid multiple definitions.
+// The actual definition is in Genum_2WD1M_CAR.ino to avoid multiple definitions.
 
 extern portMUX_TYPE transportPowerMux;
 

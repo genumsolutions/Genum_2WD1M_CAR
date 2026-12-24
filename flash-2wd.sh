@@ -3,7 +3,7 @@
 set -e
 PORT="${1:-COM4}"
 BAUD=115200
-BIN="Genum_2WD1M_CAR_NEW.ino.bin"
+BIN="Genum_2WD1M_CAR.ino.bin"
 ESPTOOL="C:/Users/caspe/AppData/Local/Arduino15/packages/esp32/tools/esptool_py/5.3.1/esptool.exe"
 
 echo "=== 1. Confirm car by MAC (must be 08:f9:e0:e3:75:58) ==="

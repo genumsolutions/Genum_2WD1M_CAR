@@ -243,3 +243,8 @@ See `TRACKS/DEVICE-TESTS.md` round 1.
 - [x] **decision** the app still sends `ROUTERS;SCAN`; the page keeps the
       `STARTED`/`BUSY`/`CANCELLED` reply notes so a scan the app fires is still narrated on
       the page. Firmware scan is unchanged.
+
+## 2026-12-26 unification notes
+- BluetoothComm.cpp replaced with Balance Bot reference version (identical API) for connection stability.
+- SET_MODE handler added (SET_MODE:<token>).
+- Steering: make more professional per project materials/design — PENDING (user to specify).
